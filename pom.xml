@@ -13,6 +13,7 @@
         <module>gulimall-model</module>
         <module>gulimall-modules</module>
         <module>gulimall-model/gulimall-search-model</module>
+        <module>gulimall-common/gulimall-generator</module>
     </modules>
     <packaging>pom</packaging>
 
