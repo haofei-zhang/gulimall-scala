@@ -15,8 +15,6 @@
     <modules>
         <module>gulimall-common-core</module>
         <module>gulimall-common-config</module>
-        <module>gulimall-common-web</module>
-        <module>gulimall-common-util</module>
     </modules>
 
     <dependencies>

@@ -1,8 +1,8 @@
 package cn.gulimall.admin.controller
 
 import cn.gulimall.admin.service.{SysCaptchaService, SysLoginService}
+import cn.gulimall.core.domain.ResultVo
 import cn.gulimall.demo.model.dto.LoginDto
-import cn.gulimall.web.model.vo.ResultVo
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.web.bind.annotation.{GetMapping, PostMapping, RequestBody, RestController}
 

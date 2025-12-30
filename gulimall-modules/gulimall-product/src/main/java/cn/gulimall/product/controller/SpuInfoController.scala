@@ -1,6 +1,6 @@
 package cn.gulimall.product.controller
 
-import cn.gulimall.web.model.vo.ResultVo
+import cn.gulimall.core.domain.ResultVo
 import org.springframework.web.bind.annotation.{PathVariable, PostMapping, RequestMapping, RestController}
 
 /**

@@ -1,4 +1,4 @@
-package cn.gulimall.web.model.vo
+package cn.gulimall.core.domain
 
 import com.alibaba.fastjson2.JSONObject
 
@@ -21,19 +21,19 @@ object ResultVo {
   }
 
   def ok(): ResultVo = {
-    getInstance(ResultError.OK)
+    getInstance(ResultErrorEnum.OK)
   }
 
   def ok(data: AnyRef): ResultVo = {
-    getInstance(ResultError.OK).put("data", data)
+    getInstance(ResultErrorEnum.OK).put("data", data)
   }
 
   def error(): ResultVo = {
-    getInstance(ResultError.ERROR)
+    getInstance(ResultErrorEnum.ERROR)
   }
 
   def error(msg: String): ResultVo = {
-    getInstance(ResultError.ERROR).put("msg", msg)
+    getInstance(ResultErrorEnum.ERROR).put("msg", msg)
   }
 
   def error(error: IResultError): ResultVo = {

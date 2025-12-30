@@ -1,4 +1,4 @@
-package cn.gulimall.web.model.vo;
+package cn.gulimall.core.domain;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -8,7 +8,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Getter
 @RequiredArgsConstructor
-public enum ResultError implements IResultError{
+public enum ResultErrorEnum implements IResultError{
 
     OK(0, "OK"),
     ERROR(10000, "ERROR"),

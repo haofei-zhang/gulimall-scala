@@ -1,7 +1,7 @@
 package cn.gulimall.admin.config
 
 import cn.dev33.satoken.exception.SaTokenException
-import cn.gulimall.web.model.vo.{ResultError, ResultVo}
+import cn.gulimall.core.domain.{ResultErrorEnum, ResultVo}
 import org.slf4j.{Logger, LoggerFactory}
 import org.springframework.web.bind.annotation.{ExceptionHandler, RestControllerAdvice}
 
@@ -24,7 +24,7 @@ class ExceptionConfig {
   @ExceptionHandler(Array(classOf[SaTokenException]))
   def saTokenException(exception: SaTokenException): ResultVo = {
     log.error(exception.getMessage, exception)
-    ResultVo.error(ResultError.UNAUTHORIZED)
+    ResultVo.error(ResultErrorEnum.UNAUTHORIZED)
   }
 
 }

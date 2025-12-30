@@ -1,4 +1,4 @@
-package cn.gulimall.web.model.vo
+package cn.gulimall.core.domain
 
 /**
  * @author Z

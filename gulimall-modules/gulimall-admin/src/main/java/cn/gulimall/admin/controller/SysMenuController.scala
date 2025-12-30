@@ -2,7 +2,7 @@ package cn.gulimall.admin.controller
 
 import cn.dev33.satoken.stp.StpUtil
 import cn.gulimall.admin.service.{SysLoginService, SysMenuService}
-import cn.gulimall.web.model.vo.ResultVo
+import cn.gulimall.core.domain.ResultVo
 import org.springframework.web.bind.annotation.{GetMapping, RequestMapping, RestController}
 
 /**
