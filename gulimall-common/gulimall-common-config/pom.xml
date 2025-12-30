@@ -9,7 +9,7 @@
         <version>1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>gulimall-config</artifactId>
+    <artifactId>gulimall-common-config</artifactId>
 
     <dependencies>
         <dependency>

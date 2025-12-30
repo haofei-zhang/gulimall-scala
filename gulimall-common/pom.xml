@@ -13,10 +13,10 @@
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <modules>
-        <module>gulimall-core</module>
-        <module>gulimall-config</module>
-        <module>gulimall-web</module>
-        <module>gulimall-util</module>
+        <module>gulimall-common-core</module>
+        <module>gulimall-common-config</module>
+        <module>gulimall-common-web</module>
+        <module>gulimall-common-util</module>
     </modules>
 
     <dependencies>

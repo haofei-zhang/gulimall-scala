@@ -8,7 +8,7 @@
         <artifactId>gulimall-scala</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-
+    <description>mybatis-flex框架提供的代码生成</description>
     <artifactId>flex-codegen</artifactId>
 
     <dependencies>
