@@ -12,7 +12,6 @@
         <module>gulimall-common</module>
         <module>gulimall-model</module>
         <module>gulimall-modules</module>
-        <module>gulimall-model/gulimall-search-model</module>
     </modules>
     <packaging>pom</packaging>
 

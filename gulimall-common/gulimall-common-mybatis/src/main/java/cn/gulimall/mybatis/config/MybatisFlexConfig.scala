@@ -1,4 +1,4 @@
-package cn.gulimall.config
+package cn.gulimall.mybatis.config
 
 import com.mybatisflex.core.FlexGlobalConfig
 import org.springframework.context.annotation.Configuration

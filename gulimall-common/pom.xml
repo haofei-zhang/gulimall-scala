@@ -14,7 +14,8 @@
     <packaging>pom</packaging>
     <modules>
         <module>gulimall-common-core</module>
-        <module>gulimall-common-config</module>
+        <module>gulimall-common-mybatis</module>
+        <module>gulimall-common-web</module>
     </modules>
 
     <dependencies>

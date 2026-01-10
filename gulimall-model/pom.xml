@@ -14,6 +14,7 @@
     <modules>
         <module>gulimall-admin-model</module>
         <module>gulimall-product-model</module>
+        <module>gulimall-search-model</module>
     </modules>
 
     <dependencies>

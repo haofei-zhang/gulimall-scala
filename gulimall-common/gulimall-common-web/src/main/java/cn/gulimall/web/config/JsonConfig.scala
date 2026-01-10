@@ -1,4 +1,4 @@
-package cn.gulimall.config
+package cn.gulimall.web.config
 
 import com.fasterxml.jackson.module.scala.DefaultScalaModule
 import org.springframework.context.annotation.{Bean, Configuration}
