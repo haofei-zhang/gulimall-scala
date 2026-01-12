@@ -3,10 +3,7 @@ package cn.gulimall.admin.controller
 import cn.gulimall.admin.service.{SysCaptchaService, SysLoginService}
 import cn.gulimall.core.domain.ResultVo
 import cn.gulimall.demo.model.dto.LoginDto
-import jakarta.servlet.http.HttpServletResponse
 import org.springframework.web.bind.annotation.{GetMapping, PostMapping, RequestBody, RestController}
-
-import javax.imageio.ImageIO
 
 /**
  * @author Z
@@ -15,14 +12,10 @@ import javax.imageio.ImageIO
 class SysLoginController(sysLoginService: SysLoginService,
                          sysCaptchaService: SysCaptchaService) {
 
-  @GetMapping(Array("/captcha.jpg"))
-  def captcha(response: HttpServletResponse, uuid: String): Unit = {
-    val image = sysCaptchaService.getCaptcha(uuid)
-    response.setHeader("Cache-Control", "no-store, no-cache")
-    response.setContentType("image/jpeg")
-
-    val outputStream = response.getOutputStream
-    ImageIO.write(image, "jpg", outputStream)
+  @GetMapping(Array("/code"))
+  def captcha(): ResultVo = {
+    val resultVo = sysCaptchaService.getCaptcha()
+    ResultVo.ok(resultVo)
   }
 
   @PostMapping(Array("/login"))

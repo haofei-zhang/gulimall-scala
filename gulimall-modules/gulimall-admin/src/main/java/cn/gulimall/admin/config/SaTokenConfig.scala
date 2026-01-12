@@ -4,7 +4,7 @@ import cn.dev33.satoken.context.SaHolder
 import cn.dev33.satoken.interceptor.SaInterceptor
 import cn.dev33.satoken.stp.StpUtil
 import org.springframework.context.annotation.Configuration
-import org.springframework.web.servlet.config.annotation.{CorsRegistry, InterceptorRegistry, WebMvcConfigurer}
+import org.springframework.web.servlet.config.annotation.{InterceptorRegistry, WebMvcConfigurer}
 
 /**
  *
@@ -23,7 +23,7 @@ class SaTokenConfig extends WebMvcConfigurer{
         }
       }))
       .addPathPatterns("/**")
-      .excludePathPatterns("/login","/captcha.jpg")
+      .excludePathPatterns("/login","/code")
   }
 
 }

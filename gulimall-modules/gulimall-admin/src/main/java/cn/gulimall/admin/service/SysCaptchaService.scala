@@ -1,6 +1,6 @@
 package cn.gulimall.admin.service
 
-import java.awt.image.BufferedImage
+import cn.gulimall.demo.model.vo.VerifyCodeResultVo
 
 /**
  *
@@ -9,6 +9,6 @@ import java.awt.image.BufferedImage
  */
 trait SysCaptchaService {
 
-  def getCaptcha(uuid: String): BufferedImage
+  def getCaptcha(): VerifyCodeResultVo
 
 }

@@ -68,7 +68,7 @@ export function logout() {
  */
 export function getCodeImg(): AxiosPromise<VerifyCodeResult> {
   return request({
-    url: '/auth/code',
+    url: '/admin/code',
     headers: {
       isToken: false
     },
