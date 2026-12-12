@@ -6,14 +6,12 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 /**
  * @author Z
  * @since 2024/12/23 下午11:14
  */
 @Slf4j
-@Component
 @Aspect
 @Order(0)
 public class MethodRetryAspect {

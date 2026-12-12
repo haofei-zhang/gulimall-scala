@@ -1,0 +1,165 @@
+# gulimall-scala 补齐计划
+
+> 2026-12-11 制定。配套规范见 [AGENTS.md](./AGENTS.md)（§13 为本计划的决策依据）；本文件只定阶段、要点和验收标准，实现细节在开工时再展开。
+> 当前状态：**仅规划，未开工**。每个阶段开工前单独和负责人确认。
+
+## 背景
+
+2024 年初按尚硅谷《谷粒商城》立项（当时前端为另一套后台脚手架），Scala+Java 混合开发；2025 年底前端换成 RuoYi-Vue-Plus 的 plus-ui 并重组包结构，重组后仅验证过项目能启动——公共组件装配失效即该次重构引入的回归。前端换血后未做后端适配，前后端契约基本对不上。
+
+**总体目标**：后端适配 plus-ui 前端，逐步补齐半成品功能。
+
+**排序主线**：阶段 1（装配）→ 阶段 2（异常，先讨论）→ 阶段 3（RESTful）→ 阶段 5（前端适配）；阶段 4 可穿插；6、7 随后；商品上架 ES 最后。
+理由：所有功能都压在"公共 Bean 生效"上，装配必须最先；RESTful 化会产生新的错误返回路径，异常体系要在它之前定好；前端适配依赖接口形态定型。
+
+## 执行纪律（负责人要求，2026-12-11）
+
+之前 Scala+Java 混合开发踩过坑，因此所有"改法类"工作（写法替换、框架迁移、批量重构）必须小步推进：
+
+1. 一次只改**同类中的一处**（一个 Converter、一个 Service、一个 Mapper…）；
+2. 先验证该处通过：编译通过是底线；涉及运行时行为的（自动装配、序列化、AOP）必须启动验证或最小用例；
+3. 通过后才推广到同类其余处；每处保持可独立回退；
+4. **禁止**一次批量替换后统一验证。
+
+本纪律适用于全部阶段，尤其是阶段 9 的写法整改清单。
+
+## 阶段 0：清理（随时可做，不依赖其他阶段）
+
+- `gulimall-service/` 删除（负责人自行处理，已拍板）。
+- `.gitignore` 的 `.DS_Store` 已修复（2026-12-11）。
+
+验收：`git status` 干净，全量编译通过。
+
+## 阶段 1：公共模块自动装配 —— 已完成（2026-12-12）
+
+**目标**：common 三个模块里的 Bean 不再依赖启动类包扫描，服务引入依赖即生效。
+
+实际做法（与原计划的差异已标注）：
+- 三个模块各建一个自动配置类，放各自的 `autoconfigure` 包，用 `AutoConfiguration.imports` 注册：
+  - `common-core` → `CoreAutoConfiguration`，用 `@Import` 导入两个切面和 `SpringUtils`（三类去掉 `@Component`）。
+  - `common-web` → `WebAutoConfiguration`，声明 `Jackson2ObjectMapperBuilder` Bean（原 `JsonConfig` 删除）。
+  - `common-mybatis` → `MybatisFlexAutoConfiguration`，声明官方 `MyBatisFlexCustomizer` Bean，在 `customize(FlexGlobalConfig)` 里设逻辑删除列（原 `MybatisFlexConfig` 删除）。
+- admin、product 的 pom 补上 `common-web`、`common-mybatis` 依赖。
+- **差异 1**：没用 `@ConditionalOnWebApplication`——Spring Boot 文档没写它的 `type` 属性，按"只依据官方文档"的原则弃用；gateway 不依赖 common 模块，本身不受影响。
+- **差异 2**：逻辑删除没用 `@PostConstruct` / `InitializingBean`，改用 MyBatis-Flex 官方文档公开的 `MyBatisFlexCustomizer` 扩展点，时机由框架保证，比原计划更正规。
+- **顺带完成**：根 pom 显式声明 `maven-surefire-plugin` 3.5.3。此前用 Maven 内置的 2.12.4，不认识 JUnit 5，测试会被静默跳过。
+
+验收结果：18 个测试全部通过，每个模块都做了对照实验（临时移除装配 → 断言变红 → 恢复 → 重跑变绿）。
+- `@MethodLog` / `@MethodRetry` 行为已验证：重试切面按 `maxRetry` 重试（`maxRetry=3` 共执行 4 次），日志切面打印方法名、入参、返回值、耗时，且注解开关生效。
+- `del` 逻辑删除生效：删除语句从物理 `DELETE` 变成 `UPDATE ... SET del = 1`，有行为测试。
+- Scala 集合 JSON 序列化正常（`List` → `[1,2,3]`，`Map` → `{"k":"v"}`），Java 类型不受影响。
+- gateway 补起点测试时发现它缺 `scala-library`（启动类是 Scala，运行时会 `NoClassDefFoundError`），已补。
+
+**遗留（本阶段未做）**：
+- [x] gateway 起点测试：补 `spring-boot-starter-test` 依赖，加启动基线测试。
+- [x] `@MethodLog` / `@MethodRetry` 的行为测试：造一个用到这两个注解的测试 Bean，验证切面真的拦截并生效。
+- Jackson 的 `modules(...)` 改为 `modulesToInstall(...)`：**负责人决定（2026-12-12）不在本阶段处理**，推到阶段 5 前后端联调、出现具体问题时再定。背景：现有写法会关闭 Spring/Jackson 的模块自动发现（Spring Framework Javadoc 原文），`LocalDateTime` 等时间字段的序列化可能受影响；联调时若接口返回的时间格式异常，优先查这里。
+- [ ] product 模块编译时的 `FilerException: Attempt to recreate ... TableDef` 告警（既存问题，不影响构建）。
+
+## 阶段 2：异常体系设计（先讨论，后实现）
+
+**目标**：一套现代、全面的异常体系，让业务提示能真正到达前端（现状 `ExceptionConfig` 把所有异常转成固定 `"ERROR"`）。
+
+讨论议题（产出方案确认后再开发）：
+- 错误码分段规划（按模块/类型扩号段），扩展 `IResultError` / `ResultErrorEnum`。
+- 业务异常类（如 `BusinessException`）携带错误码；`ResultVo.error` 与异常的衔接。
+- 全局 handler 分层：参数校验失败（`BindException` / `MethodArgumentNotValidException`，目前校验注解完全没用上）、业务异常、`SaTokenException`、未知异常各自的结构化返回。
+- 与前端提示语义对齐（成功码 `0`/`10000`/`20000` 基准不变，见 §13）。
+
+验收：业务异常的中文提示出现在前端；参数校验失败返回结构化字段错误；全量编译通过。
+
+## 阶段 3：接口 RESTful 化
+
+**目标**：全部 Controller 改为 RuoYi 的 RESTful 风格（新接口此前已按此要求写）。
+
+要点：
+- 存量迁移：`POST /insert`→`POST`、`POST /update`→`PUT`、`POST /delete`→`DELETE`（删除路径传 id 列表），查询保持 GET。
+- 成功码不变（`0`/`10000`/`20000`）。
+- 需要前端联调的接口在阶段 5 前保持兼容或同步改。
+
+验收：admin/product 全部接口 RESTful 化，编译通过，接口清单更新到本文件或 AGENTS.md。
+
+## 阶段 4：Converter 升级 mapstruct-plus（可穿插）
+
+**目标**：从原生 MapStruct 迁到 mapstruct-plus（根 pom 已引入 starter 与 `MapstructUtils`）。
+
+要点：
+- `gulimall-model` 的 pom 补 mapstruct-plus 依赖。
+- 现有 `MenuConverter`、`CategoryConverter` 迁移：`@AutoMapper(target = …)` 标在源模型类上，调用走 `MapstructUtils.convert()`；`MenuConverter` 里 `fillChildrenMenu` 这类辅助逻辑保留为普通方法。
+- 注意保持现有忽略字段语义（`del`、`catLevel`、`children` 等）。
+
+验收：迁移后转换结果与原实现一致，编译无 `Unmapped target property` 警告。
+
+## 阶段 5：前端适配 plus-ui
+
+**目标**：打通登录 → 首页 → 菜单导航全链路（当前约 200 处前端调用里只有 `/admin/code` 对得上）。
+
+要点（按依赖顺序）：
+0. **前置（2026-12-12 查库发现）**：后台库 `sys_user`、`sys_role`、`sys_role_menu`、`sys_user_role` 全是 0 行，只有 `sys_menu` 31 行。**登录会因为查不到用户直接失败**，开工前要先造出管理员用户、角色及关联数据。
+1. `request.ts` 成功码判定改为 `0`（注意现写法 `res.data.code || 200` 会把 0 吞掉），`20000` 对应重新登录。
+2. 登录链路对齐：`/auth/login`→`/login`、字段差异（`username` vs `mobile`）、验证码字段（`captchaEnabled` vs `enable`）、`isEncrypt` 加密链路是否启用需前后端同步决定。
+3. `getInfo` / `logout` 对齐。
+4. `getRouters`：后端需输出 RuoYi 路由结构（`component` 字符串、Layout/ParentView/InnerLink），**工作量最大的单点**。
+5. 启动即调用的 `/auth/tenant/list`、`/resource/sse`：后端补接口或前端关闭开关（`VITE_APP_SSE` 等）。
+
+验收：验证码 → 登录 → 用户信息 → 动态菜单导航全链路可操作。
+
+## 阶段 6：分页
+
+**目标**：补齐列表分页（`PageVo` 现为空壳）。
+
+要点：
+- 定统一分页返回结构（对齐 RuoYi 前端期望的 `{code, msg, rows, total}`，成功码仍走 `0`）。
+- 基于 mybatis-flex 的 `QueryPager` 实现；前端参数 `pageNum`/`pageSize`。
+
+验收：任一列表页分页可用。
+
+## 阶段 7：安全与半成品补课
+
+逐项清单：
+- [ ] `GET /sys/user/info` 脱敏：改返回 VO，去掉 `password`、`salt`。
+- [ ] 验证码：登录时校验 + 过期时间（`SysCaptcha.expireTime` 目前从不赋值）。
+- [ ] logout 真正登出（`StpUtil.logout()` 目前无人调用）。
+- [ ] `getUserMenuList` / `getUserPermissions` 按角色过滤（现为全量返回，注释"开发测试"）。
+- [ ] `PmsBrandMapper` 补 `@Mapper`。
+- [ ] 商品上架补完：`PmsSpuInfoServiceImpl.up` 的三处 TODO、空 `Attrs` 对象、恒为 false 的 `contains` 过滤；`SpuInfoController.up` 接上 service；`ElasticSearchConfig` 落地。
+- [ ] `MethodRetryAspect.throwException` 属性要么实现要么删除。
+
+## 阶段 8：代码生成器改为模板生成
+
+**目标**：弃用 mybatis-flex 官方 codegen（现 `gulimall-test/flex-codegen`），改用模板引擎按项目规范生成全套分层代码。
+
+要点：
+- 模板引擎已定 FreeMarker（2026-12-11）：undefined 变量默认报错防静默坏代码、报错带行号、持续维护；PO/TableDef 模板可参考 mybatis-flex 内置 codegen 的 FreeMarker 实现。
+- 模板内容严格对齐 AGENTS.md：RESTful Controller、Service trait + impl、`@Mapper` trait、PO/TableDef、DTO/VO、mapstruct-plus 转换——因此**依赖阶段 2/3/4 规范定型后再开工**。
+- 生成物（负责人 2026-12-11 确认全要）：后端全套 + 前端 `api/<模块>/<功能>/{index.ts,types.ts}` + `views/<模块>/<功能>/index.vue` + 菜单 SQL。
+- 表结构来源：`information_schema` 或 JDBC 元数据；产物直接落到对应 model 模块与服务模块路径。
+- 生成器放 `gulimall-test/` 下新模块，或直接替换 flex-codegen。
+
+过渡：生成器落地前，新表的 PO/TableDef 仍可用 flex-codegen 生成或手写；分层代码按 AGENTS.md §12 手写。
+
+验收：拿一张新表（建议选 coupon 模块首表）端到端生成 → 编译通过 → 接口按 RESTful 可调。
+
+## 阶段 9：写法简洁化整改（2026-12-11 梳理，执行严格遵循上述执行纪律）
+
+减行数类（前两项与阶段 4 合并做）：
+- [ ] PO→VO 手动复制改 `MapstructUtils.convert`（PmsCategoryServiceImpl 等）
+- [ ] `@Mappings` 全字段罗列精简为只写 ignore 项（MenuConverter、CategoryConverter）
+- [ ] 验证码 base64 改 `ImgUtil.toBase64`（SysCaptchaServiceImpl）
+- [ ] 树填充递归抽 common `TreeUtils`（fillChildren / fillChildrenMenu 两处合一）
+
+风格类（2026-12-11 决定：**仅记录，逐条单点验证可用性后再定**）：
+
+> 混合编译下 Scala 对 Java 重载/varargs/SAM 的推断有历史坑——"更简洁"不等于"可用"，现存的"啰嗦"写法可能正是当时为绕过编译器问题而写的。每条先单独写最小编译用例验证，通过且负责人认可后才写进 AGENTS.md §5 推广；验证不通过则保留现状，并在此记录原因。
+
+- [ ] 单表达式方法体省大括号（纯语法，低风险）
+- [ ] 模块内部用 Scala 集合做分组/过滤（`asScala` 转换，对外签名不变）
+- [ ] Scala 语境 `x == null` 替代 `Objects.isNull`
+- [ ] `.in(0, 1)` varargs 替代 `util.Arrays.asList` ——验证点：mybatis-flex 的 `in` 有多个重载（单值/集合/数组/带条件开关），叠加 Scala `Int`→`Integer` 装箱，混编下重载解析可能选不中；显式写法疑似当时编译器无法识别的痕迹
+- [ ] 启动类 `extends App` → 显式 `def main`（稳妥性而非简洁性）
+- [ ] `AbstractMethodKeepOnceAspect` 的 parameterNameDiscoverer 提为字段
+
+## 维护
+
+- 每阶段完成后：更新本文件该阶段状态，并同步 AGENTS.md 对应小节（§14 维护规则）。
+- 阶段 2 的方案讨论稿确认后补进 AGENTS.md §8。

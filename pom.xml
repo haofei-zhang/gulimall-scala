@@ -253,6 +253,23 @@
                     </jvmArgs>
                 </configuration>
             </plugin>
+
+            <!--
+                Maven Surefire 插件：在 test 阶段查找并执行 src/test 下的单元测试，并生成测试报告。
+
+                为什么必须显式声明版本：
+                不声明时 Maven 使用内置的默认版本 2.12.4，该版本只认识 JUnit 3/4，
+                无法发现 JUnit 5 的测试类（spring-boot-starter-test 默认带的是 JUnit 5），
+                结果是测试类编译成功但一个都不执行，且构建显示 BUILD SUCCESS，不会报错。
+                3.x 版本开始支持 JUnit 5（JUnit Platform），测试才会被真正执行。
+
+                验证测试确实执行：构建日志中应出现 "Tests run: N"，N 大于 0。
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+            </plugin>
         </plugins>
 
         <resources>
