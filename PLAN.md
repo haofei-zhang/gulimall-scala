@@ -1,7 +1,7 @@
 # gulimall-scala 补齐计划
 
 > 2026-12-11 制定。配套规范见 [AGENTS.md](./AGENTS.md)（§13 为本计划的决策依据）；本文件只定阶段、要点和验收标准，实现细节在开工时再展开。
-> 当前状态：阶段 1、2 已完成（2026-12-12）；阶段 3 起未开工。每个阶段开工前单独和负责人确认。
+> 当前状态：阶段 1、2 已完成（2026-12-12），阶段 3 已完成（2026-12-13）；阶段 4 起未开工。每个阶段开工前单独和负责人确认。
 
 ## 背景
 
@@ -93,7 +93,7 @@
 - [ ] 未登录的其他场景（过期、被顶、被踢）的提示映射没有逐个验证。
 - [ ] search 模块没有纳入（它不依赖 common-web）。
 
-## 阶段 3：接口 RESTful 化
+## 阶段 3：接口 RESTful 化 —— 已完成（2026-12-13）
 
 **目标**：全部 Controller 改为 RuoYi 的 RESTful 风格（新接口此前已按此要求写）。
 
@@ -103,6 +103,27 @@
 - 需要前端联调的接口在阶段 5 前保持兼容或同步改。
 
 验收：admin/product 全部接口 RESTful 化，编译通过，接口清单更新到本文件或 AGENTS.md。
+
+实际做法（日常要遵守的规范已写进 AGENTS.md §5、§8、§13）：
+- 存量里有增删改的只有 `CategoryController` 一个，三处逐个迁移：`POST /category/insert`→`POST /category`、`POST /category/update`→`PUT /category`、`POST /category/delete`（请求体传 id 数组）→`DELETE /category/{catIds}`。每处都是「先写新地址的用例看到红 → 改映射 → 看到绿」。
+- 删除的路径变量用 `Array[Integer]` 接（RuoYi 写法）。Spring 官方 Type Conversion 页只写了「声明为非 String 时自动转换、默认支持简单类型」，没有明写逗号拆分，按 AGENTS.md §14 向负责人说明后选定。MockMvc 用例已坐实：单个 id、逗号分隔的多个 id、非数字 id（返回 `10002`）。
+- 上架接口 `POST /spuInfo/{id}/up` 改为 `PUT`（负责人选定）：上架是状态变更，RuoYi 的 `changeStatus`、`resetPwd` 都是 PUT。
+- admin 的 5 个接口本来就是 GET 查询、POST 提交，没有改动。登录、验证码和查询类接口的路径也没动，留给阶段 5 和网关前缀、响应结构一起定。
+- 前端没有页面调用 `/category/*`、`/spuInfo/*`，没有兼容包袱；网关 CORS 是 `addAllowedMethod("*")`，不用改。
+- 新增两个测试类：`CategoryControllerTests`（分类接口的路由、参数绑定和落库结果）、`ApiInventoryTests`（admin、product 各一个，接口清单守护）。
+
+验收结果：
+- 全量构建通过：21 个模块，50 个测试全绿（阶段 2 结束时 39 个，新增 11 个）。
+- 每个迁移点都有红 → 绿对照；两个清单用例也都做过对照（product 清单要求 PUT 时上架接口还是 POST → 红，改后绿；admin 清单故意写错一处 → 红，恢复后绿）。
+- `CategoryControllerTests` 9 个用例：新增落库且 `del = 0`；修改只更新传入的字段；删除是逻辑删除（行还在、`del = 1`），逗号分隔的多个 id 逐个绑定；三个旧地址都已下线且不产生副作用。
+- 测试前后库的行数一致，没有残留数据。
+
+**顺带查清的事实**（已写进 AGENTS.md）：
+- MyBatis-Flex 插入时会自动给逻辑删除列填正常值，不需要显式赋值。开工前「`del` 未赋值会写不进库」的推断不成立，没有为此改代码。
+- 坐实了一个既存缺陷，见下面的遗留。
+
+**遗留（本阶段未做）**：
+- [ ] **新增分类有两种情形写不进库**（既存缺陷，已验证）：不带 `parentCid`（即新增顶级分类）时报 `Column 'parent_cid' cannot be null`；省略 `sort` 等可选字段时报 `Column 'sort' cannot be null`。前端只看到「系统异常，请稍后重试」。原因是 `PmsCategoryServiceImpl.insert` 用 `insert(entity)`，null 字段显式写库。建议换成 `insertSelective`（官方文档：忽略 null，数据库默认值才生效），一行改动，两种情形一起解决。负责人决定（2026-12-13）不在本阶段修，留到阶段 7 统一修：前后端联调时能更清晰地观测这个问题。
 
 ## 阶段 4：Converter 升级 mapstruct-plus（可穿插）
 
@@ -147,6 +168,7 @@
 - [ ] logout 真正登出（`StpUtil.logout()` 目前无人调用）。
 - [ ] `getUserMenuList` / `getUserPermissions` 按角色过滤（现为全量返回，注释"开发测试"）。
 - [ ] `PmsBrandMapper` 补 `@Mapper`。
+- [ ] 新增分类写不进库的两种情形（顶级分类、省略可选字段）：`PmsCategoryServiceImpl.insert` 的 `insert` 改 `insertSelective`。阶段 3 坐实，负责人 2026-12-13 决定留到这里统一修，前后端联调时便于观测。修的时候把「新增顶级分类」「省略可选字段」两个用例加进 `CategoryControllerTests`。
 - [ ] 商品上架补完：`PmsSpuInfoServiceImpl.up` 的三处 TODO、空 `Attrs` 对象、恒为 false 的 `contains` 过滤；`SpuInfoController.up` 接上 service；`ElasticSearchConfig` 落地。
 - [ ] `MethodRetryAspect.throwException` 属性要么实现要么删除。
 
@@ -186,5 +208,6 @@
 
 ## 维护
 
-- 每阶段完成后：更新本文件该阶段状态，并同步 AGENTS.md 对应小节（§14 维护规则）。
+- 每阶段完成后：更新本文件该阶段状态，并同步 AGENTS.md 对应小节（§15 维护规则）。
 - 阶段 2 的方案已补进 AGENTS.md §8（2026-12-12）。
+- 阶段 3 的规范已补进 AGENTS.md §5、§8、§13（2026-12-13）。

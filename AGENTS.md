@@ -1,7 +1,7 @@
 # gulimall-scala 项目规范
 
 > **使用方式（写给后续任务）**：动手前先通读本文件，用它确定约束和文件落点；本文件没写到的细节才去读源码，且只读任务涉及的那几个文件。
-> 本文件由代码归纳而来（归纳于 2026-12-11，阶段 1 完成后更新于 2026-12-12、对应提交 `289d41f`；阶段 2 完成后再次更新于 2026-12-12）。**与代码不一致时以代码为准**，并在完成任务的同一轮更新本文件。
+> 本文件由代码归纳而来（归纳于 2026-12-11，阶段 1 完成后更新于 2026-12-12、对应提交 `289d41f`；阶段 2 完成后再次更新于 2026-12-12；阶段 3 完成后更新于 2026-12-13）。**与代码不一致时以代码为准**，并在完成任务的同一轮更新本文件。
 > 标「已验证」的是实际跑过的；标「推断」的是读代码得出、未实际运行确认的。
 
 ## 1. 项目定位与现状
@@ -11,7 +11,7 @@
 - 背景：2024 年初按尚硅谷《谷粒商城》课程立项（当时前端是另一套后台脚手架），Scala+Java 混合开发是为学习 Scala 而做的刻意选择；2025 年底接触 RuoYi-Vue-Plus 后把前端换成 plus-ui 并重组了包结构，重组后仅验证过项目能启动。
 - 当前目标：逐步补齐项目，优先让后端适配 plus-ui 前端（换前端后尚未做适配）；商品上架到 ES 只写了一半。
 - README 里写的 Dubbo、Sentinel、Seata 都没接入（Dubbo 只在根 pom 的 `dependencyManagement` 里声明）。
-- 测试从 2026-12-12 起才建立（此前为零），现有 39 个：admin 21（启动基线 + 三个公共模块的自动装配 + 两个切面的行为 + 全局异常处理 8）、product 16（启动基线 + 逻辑删除行为 + 全局异常处理 10 + 扩展方式 3）、gateway 1、search 1（启动基线）。规范见 §12。建表语句在 `doc/mysql/*.sql`。
+- 测试从 2026-12-12 起才建立（此前为零），现有 50 个：admin 22（启动基线 + 三个公共模块的自动装配 + 两个切面的行为 + 全局异常处理 8 + 接口清单 1）、product 26（启动基线 + 逻辑删除行为 + 全局异常处理 10 + 扩展方式 3 + 分类接口 9 + 接口清单 1）、gateway 1、search 1（启动基线）。规范见 §12。建表语句在 `doc/mysql/*.sql`。
 
 ## 2. 模块地图
 
@@ -45,7 +45,7 @@
 | 返回体、错误码 | `gulimall-common/gulimall-common-core/src/main/java/cn/gulimall/core/domain/` |
 | 业务异常 | `gulimall-common/gulimall-common-core/src/main/java/cn/gulimall/core/exception/` |
 | 全局异常处理 | `gulimall-common/gulimall-common-web/src/main/java/cn/gulimall/web/handler/`，装配在同模块的 `autoconfigure/` |
-| 某服务的接口清单 | `gulimall-modules/<服务>/src/main/java/cn/gulimall/<服务>/controller/` |
+| 某服务的接口清单 | §8「接口清单」表（源头是 `gulimall-modules/<服务>/src/main/java/cn/gulimall/<服务>/controller/`，由各服务的 `ApiInventoryTests` 与表比对） |
 | 某张表的实体与列 | `gulimall-model/gulimall-<服务>-model/src/main/java/cn/gulimall/demo/model/po/`，列在 `po/table/XxxTableDef.java` |
 | 某服务加载哪些 Nacos 配置 | `gulimall-modules/<服务>/src/main/resources/bootstrap.yml` |
 | 网关路由 | `gulimall-modules/gulimall-gateway/src/main/resources/bootstrap.yml` |
@@ -95,7 +95,9 @@
 - 2 空格缩进，不写分号，类/trait 的大括号另起一行。
 - 方法一律显式写返回类型（`def captcha(): ResultVo =`）；无返回值写 `: Unit =`。省略 `: Unit` 的过程语法已弃用，编译会告警。
 - 依赖注入用构造器参数，不用 `@Autowired` / `@Resource`。
-- 注解的数组参数写 `Array(...)`：`@GetMapping(Array("/nav"))`、`@RequestMapping(Array("/sys/menu"))`。
+- 注解的数组参数写 `Array(...)`：`@GetMapping(Array("/nav"))`、`@RequestMapping(Array("/sys/menu"))`。映射不带路径时注解直接裸写：`@PostMapping`、`@PutMapping`。
+- 删除接口的 id 列表用路径变量接：`@DeleteMapping(Array("/{catIds}"))` + `@PathVariable catIds: Array[Integer]`，Spring 把逗号分隔的值拆成数组（`DELETE /category/1,2,3`）；交给 Service 时写 `util.Arrays.asList(catIds: _*)`。用 `Array` 不用 `util.List`：数组的元素类型在 JVM 里实际存在，不依赖泛型签名。id 不是数字时 Spring 抛 `MethodArgumentTypeMismatchException`，被全局异常处理转成 `10002`（已验证，`CategoryControllerTests`）。逗号拆分官方文档没有明写，是负责人知情后选定的，见 §13。
+- 新增、修改之外的状态变更类动作用 `PUT`（如上架 `PUT /spuInfo/{id}/up`），与 RuoYi 的 `changeStatus`、`resetPwd` 一致。
 - 配置值写在构造器参数上：`class MinioConfig(@Value("${minio.endpoint}") endpoint: String, ...)`。
 - Service 接口是 `trait XxxService`（没有 `I` 前缀）；实现类 `XxxServiceImpl` 放 `service/impl`。
 - Mapper 是 `@Mapper trait XxxMapper extends BaseMapper[Xxx]`，自定义查询直接写在 trait 里。新增 Mapper 一律加 `@Mapper`（现有 `PmsBrandMapper` 漏写）。
@@ -104,7 +106,7 @@
 - 引用 Java 类型：`import java.util` 后写 `util.List[...]`；需要 `Integer` 时 `import java.{lang, util}` 后写 `lang.Integer`（避开 Scala 的 `Int`）。
 - 可以直接用 Java Stream，lambda 要标参数类型：`.map((x: SysMenuVo) => x.getParentId)`。
 - 业务条件不满足时抛 `throw new BusinessException("中文提示")`，不要用 `RuntimeException`（会被全局异常处理当成未知异常，提示到不了前端）。详见 §8。
-- 注释里不要出现字面量 `/**`（如路径模式）：Scala 的块注释可以嵌套，写上去会把注释撑开，报 `unclosed comment`。
+- 注释里不要出现字面量 `/**`（如路径通配符）：Scala 的块注释可以嵌套，写上去会把注释撑开，报 `unclosed comment`（2026-12-13 把 `/probe/**` 写进注释又踩过一次）。
 
 **模板**
 
@@ -118,9 +120,21 @@ class CategoryController(pmsCategoryService: PmsCategoryService) {
     ResultVo.ok(pmsCategoryService.listWithTree())
   }
 
-  @PostMapping(Array("/insert"))
+  @PostMapping
   def insert(@RequestBody pmsCategoryDto: PmsCategoryDto): ResultVo = {
     pmsCategoryService.insert(pmsCategoryDto)
+    ResultVo.ok()
+  }
+
+  @PutMapping
+  def update(@RequestBody pmsCategoryDto: PmsCategoryDto): ResultVo = {
+    pmsCategoryService.update(pmsCategoryDto)
+    ResultVo.ok()
+  }
+
+  @DeleteMapping(Array("/{catIds}"))
+  def delete(@PathVariable catIds: Array[Integer]): ResultVo = {
+    pmsCategoryService.delete(util.Arrays.asList(catIds: _*))
     ResultVo.ok()
   }
 }
@@ -175,7 +189,7 @@ class KaptchaConfig {
 - 查询用 `QueryWrapper.create()` 加生成的 `XxxTableDef.TABLE.COLUMN`。仓库里没有 mapper XML，不要新增。
 - 条件带开关参数：`.where(COL.in(list, CollUtil.isNotEmpty(list)))`。
 - 常用方法：`selectListByQuery`、`selectOneByQuery`、`selectOneById`、`selectAll`、`selectObjectListByQueryAs(query, classOf[Long])`、`insert`、`update`、`deleteBatchByIds`。
-- 逻辑删除：`pms_` 表有 `del` 字段。全局逻辑删除列 `del` 由 `common-mybatis` 的 `MybatisFlexAutoConfiguration` 配置（通过官方 `MyBatisFlexCustomizer`），**已生效并有测试验证**（`gulimall-product` 的 `LogicDeleteTests`）：`deleteBatchByIds` 执行的是 `UPDATE ... SET del = 1`，常规查询自动附加 `del = 0`。实体类无需标 `@Column(isLogicDelete = true)`。
+- 逻辑删除：`pms_` 表有 `del` 字段。全局逻辑删除列 `del` 由 `common-mybatis` 的 `MybatisFlexAutoConfiguration` 配置（通过官方 `MyBatisFlexCustomizer`），**已生效并有测试验证**（`gulimall-product` 的 `LogicDeleteTests`）：`deleteBatchByIds` 执行的是 `UPDATE ... SET del = 1`，常规查询自动附加 `del = 0`。实体类无需标 `@Column(isLogicDelete = true)`。插入时逻辑删除列不用显式赋值：实体里是 null，框架会自动填正常值（已验证：SQL 参数日志里 `del` 是 `false`）。其他列没有这个待遇，见 §12 的插入说明。
 - 要查已删除的行或做物理删除，不能用 Mapper（它自带逻辑删除）：用 `JdbcTemplate` 原生 SQL，或文档公开的 `LogicDeleteManager.execWithoutLogicDelete()`。
 - 分页还没做（`PageVo` 是空壳）。
 
@@ -211,9 +225,27 @@ class KaptchaConfig {
 - 业务条件不满足时 `throw new BusinessException("用户看得懂的提示")`；需要被程序识别时用 `throw new BusinessException(错误码)` 或 `new BusinessException(错误码, 占位参数...)`（错误码信息里的 `{}` 会被替换）。**不要再用 `RuntimeException`**：它会被当成未知异常，前端只拿到「系统异常，请稍后重试」，原始提示只进日志。程序缺陷、基础设施故障直接抛原始异常。
 - 参数校验：在 `@RequestBody` 参数上加 `@Validated`，DTO 字段用 `jakarta.validation.constraints.*`（目前只有 `POST /login` 开了）。校验失败返回 `code = 10001`，`data` 是逐字段明细 `[{field, message}]`。直接标在参数上的约束（如 `@RequestParam @Min(1) id`）同样走 `10001`，`field` 是参数名。默认提示文案随请求语言变化，前端不要拿它做判断。`AddGroup`、`EditGroup`、`QueryGroup` 分组已定义但未使用。
 - 多个 advice 之间**先匹配到的生效**：`SaTokenExceptionHandler` 的顺序是 `HIGHEST_PRECEDENCE`，`GlobalExceptionHandler` 是 `HIGHEST_PRECEDENCE + 1`。服务要补充自己的处理时**不要另起 advice**（会被兜底的 `Exception` 处理抢先），而是继承 `GlobalExceptionHandler` 加方法并注册为 Bean，自动配置会让位（已验证：`gulimall-product` 的 `GlobalExceptionHandlerOverrideTests`）。`SaTokenExceptionHandler` 的写法相同，但没有单独测试。
-- URL 现状是动作式：查询 `GET`（`/list`、`/list/tree`、`/nav`、`/info`），增删改一律 `POST` + `@RequestBody`（`/insert`、`/update`、`/delete`，删除传 id 列表）。**已定改为 RuoYi 的 RESTful（见 §13）：新接口按 GET 查询 / POST 新增 / PUT 修改 / DELETE 删除写**，存量迁移见 PLAN.md 阶段 3。类级 `@RequestMapping`：admin 用 `/sys/xxx`，product 用资源名（`/category`、`/spuInfo`、`/product`）。
+- URL 风格是 RuoYi 的 RESTful（2026-12-13 阶段 3 起全部迁完）：查询 `GET`；新增 `POST` + `@RequestBody`；修改 `PUT` + `@RequestBody`；删除 `DELETE`，id 列表放路径变量、逗号分隔（`DELETE /category/{catIds}`，写法见 §5）；新增、修改之外的状态变更类动作用 `PUT`。类级 `@RequestMapping`：admin 用 `/sys/xxx`，product 用资源名（`/category`、`/spuInfo`、`/product`）。
+- 登录、验证码和查询类接口的路径（`/code`、`/login`、`/logout`、`/sys/user/info`、`/sys/menu/nav`、`/category/list/tree`）阶段 3 没有动，留给阶段 5 和网关前缀、响应结构一起定。
 - 认证用 Sa-Token。admin 的 `SaTokenConfig` 对 `/**` 做 `StpUtil.checkLogin()`，放行 `/login`、`/code` 和所有 `OPTIONS` 请求——**新增免登录接口要加进 `excludePathPatterns`**。取当前用户：`StpUtil.getLoginIdAsLong`。product 引入了 Sa-Token 依赖但没有配置拦截。未登录时拦截器抛出的 `NotLoginException` 由全局异常处理转成 `{code:20000}`（已验证）。
 - 登录 `POST /login`：密码比对的是明文的 sha256 hex（`DigestUtils.sha256Hex`）。
+
+**接口清单**（路径不含服务自己的 `context-path`。各服务的 `ApiInventoryTests` 从 Spring 的映射注册表读出实际注册的接口与本表比对，改动接口时两处一起改，否则测试变红）
+
+| 服务 | 方法 | 路径 | 说明 |
+|---|---|---|---|
+| admin | GET | `/code` | 验证码 |
+| admin | POST | `/login` | 登录 |
+| admin | POST | `/logout` | 登出（还没有真正登出，见 §11） |
+| admin | GET | `/sys/user/info` | 当前用户信息 |
+| admin | GET | `/sys/menu/nav` | 当前用户的菜单导航和权限 |
+| product | GET | `/category/list/tree` | 分类树 |
+| product | POST | `/category` | 新增分类 |
+| product | PUT | `/category` | 修改分类 |
+| product | DELETE | `/category/{catIds}` | 批量删除分类，逗号分隔 |
+| product | PUT | `/spuInfo/{id}/up` | 商品上架（空壳，没接 service） |
+
+`ProductController` 是空的，没有接口。
 
 ## 9. 前端 gulimall-ui
 
@@ -289,6 +321,7 @@ common-web 里可复用的：
 **未完成或有隐患**
 
 - `PmsSpuInfoServiceImpl.up` 只组装了一半（TODO）；`SpuInfoController.up` 没调 service；`ProductController`、`ElasticSearchConfig` 是空的。
+- **新增分类有两种情形写不进库**（既存缺陷，2026-12-13 已验证，未修）：不带 `parentCid`（即新增顶级分类）时报 `Column 'parent_cid' cannot be null`；省略 `sort` 等可选字段时报 `Column 'sort' cannot be null`。前端只看到「系统异常，请稍后重试」。带全字段的子分类可以正常新增。原因是 `PmsCategoryServiceImpl.insert` 用 `insert(entity)`，null 字段显式写库，而 service 逻辑和表的默认值都是按「null 走数据库默认值」设计的。已定留到阶段 7 修（2026-12-13），建议的修法是换成 `insertSelective`（PLAN.md 阶段 7）。
 - 验证码只生成入库，登录时没校验；`SysLoginController.logout` 没有真正登出。
 - `getUserMenuList` 忽略 `userId` 返回全部菜单，权限也没按角色过滤（代码注释写着"开发测试"）。
 - `GET /sys/user/info` 直接返回 `SysUser`，带 `password`、`salt` 字段。
@@ -326,7 +359,7 @@ $MVN -o -B -DskipTests -pl gulimall-modules/gulimall-admin -am compile # 单个�
 **新增后端功能**
 
 1. model 模块：`dto/XxxDto.java`、`vo/XxxVo.java`。
-2. 服务模块：`mapper/XxxMapper.scala`（加 `@Mapper`）→ 转换用 mapstruct-plus（`@AutoMapper` 标在模型类上，见 §6）→ `service/XxxService.scala` + `service/impl/XxxServiceImpl.scala` → `controller/XxxController.scala`（RESTful 风格，见 §8）。
+2. 服务模块：`mapper/XxxMapper.scala`（加 `@Mapper`）→ 转换用 mapstruct-plus（`@AutoMapper` 标在模型类上，见 §6）→ `service/XxxService.scala` + `service/impl/XxxServiceImpl.scala` → `controller/XxxController.scala`（RESTful 风格，见 §8），并在该服务的 `ApiInventoryTests` 和 §8 的接口清单里登记新接口。
 3. 业务条件不满足时抛 `BusinessException`；入参需要校验时 DTO 字段加约束注解，并在 `@RequestBody` 参数上加 `@Validated`（见 §8）。
 4. 免登录接口加进 `SaTokenConfig` 的 `excludePathPatterns`。
 5. 用上面的命令编译验证。
@@ -357,7 +390,7 @@ $MVN -o -B -DskipTests -pl gulimall-modules/gulimall-admin -am compile # 单个�
   - 验证"提交后的最终状态"（删除、状态变更、事务边界）→ **不能加 `@Transactional`**，改用自造自清：测试自己插入数据，`@AfterEach` 里用**原生 SQL** 物理删除。原因：回滚会让测试永远看不到最终结果；且 `@Transactional` 下 `JdbcTemplate` 与 MyBatis 不在同一事务连接，会读到库的已提交状态而查不到测试数据。参考 `gulimall-product` 的 `LogicDeleteTests`。
   - 用 Mapper 清不掉 `del = 1` 的行（Mapper 删除本身就是逻辑删除），清理必须用原生 SQL。
   - 测试数据名称带固定前缀，清理时按前缀兜底，即使 id 没记录到也能清掉。
-  - MyBatis-Flex 插入时会把值为 null 的字段显式写成 NULL，**不使用数据库默认值**，表中非空列必须全部显式赋值。
+  - MyBatis-Flex 插入时会把值为 null 的字段显式写成 NULL，**不使用数据库默认值**，表中非空列必须全部显式赋值。唯一的例外是逻辑删除列（见 §7）。
 - 用例之间不依赖执行顺序；一个测试类只验证一个模块或一个主题。
 - 先写最小测试再实现（"拿一个测试通过再改其他的"纪律的载体）。
 - 每个服务模块保留一个 `<服务>ApplicationTests` 作为启动基线测试。
@@ -365,6 +398,7 @@ $MVN -o -B -DskipTests -pl gulimall-modules/gulimall-admin -am compile # 单个�
 - **断言 JSON 响应体用 `objectMapper.readTree(content)` 得到 `JsonNode`**，不要 `readValue` 成 `java.util.Map` 再强转里面的集合：项目的 ObjectMapper 注册了 Scala 模块，不指定类型的数组会被反序列化成 Scala 的 `List`。
 - **只给某个测试类加测试 Bean** 时，用顶层类标 `@TestConfiguration`，再在该测试类上 `@Import`。它不参与组件扫描，不影响其他测试的容器。参考 `GlobalExceptionHandlerOverrideTests`。
 - **校验类用例只断言字段名，不断言提示文案**：默认文案随请求语言变化（MockMvc 的默认请求是英文，直接调处理方法是运行环境的语言）。
+- **写库类接口的用例要核对数据库的最终状态**，不能只看响应的 `code`。参考 `CategoryControllerTests`：新增后读列值，删除后确认行还在且 `del = 1`，「旧地址已下线」的用例还要确认没有产生副作用。
 
 **运行测试（已验证，可离线）**
 
@@ -376,6 +410,9 @@ $MVN -o -B -pl gulimall-modules/gulimall-admin -am test   # 单模块及其上�
 - **通过标准只认这一行**：日志出现 `Tests run: N, Failures: 0, Errors: 0`，且 N 大于 0。**不要只看 `BUILD SUCCESS`**——测试没被发现或没执行时，构建同样显示成功。
 - **每个验证装配/配置的测试都要做一次对照实验**：临时移除被验证的东西（如清空 `AutoConfiguration.imports`），确认断言会变红，再恢复。只会通过的测试证明不了任何事。对照实验后务必恢复文件并重跑一次确认回到绿。**红灯的原因要和被验证的东西对得上**：验证「自动配置让位」时，探针 Bean 的方法名要和自动配置里的 Bean 方法名不同（如 `probeGlobalExceptionHandler`）；同名的话，去掉让位条件后容器会因同名 Bean 冲突起不来，红灯来自容器启动失败，测不到让位逻辑本身（2026-12-12 踩过）。
 - **对照实验也可以这样安排**：先把实现类写好但不登记到 `AutoConfiguration.imports`，跑一次看到红，再登记后跑一次看到绿。两次之间只差那一行登记，同样是有效的对照。
+- **迁移接口地址时的对照**：先写新地址的用例、看到红，再改映射、看到绿；同类有多处时逐处重复这个节奏，不要一次改完再验证。参考 `CategoryControllerTests` 的做法（阶段 3）。
+- **接口清单用例 `ApiInventoryTests`**：从 `RequestMappingHandlerMapping` 读出实际注册的「方法 + 路径」，与 §8 的接口清单双向比对。Spring Boot 自带的 `/error` 和只存在于测试代码的 `/probe/` 前缀不计入。
+- 多模块同一次构建里遇到测试失败，Maven 默认就停，后面的模块不会跑。要同时看到各模块的结果，分开跑或加 `-fae`。
 - 测试需要 Nacos、MySQL、Redis 在运行（`@SpringBootTest` 会真实拉起上下文）。
 - 跑数据库测试前后，用 MySQL 只读 MCP 记录并核对库的行数，确认没留数据。
 - **Scala 调用 Java 的可变参数重载方法时**（如 `JdbcTemplate.queryForObject(sql, Class, args)`、`update(sql, args)`），参数显式写成 `Array[AnyRef](...): _*`。混编下重载解析容易选错，这是本项目已确认的坑。
@@ -389,7 +426,9 @@ $MVN -o -B -pl gulimall-modules/gulimall-admin -am test   # 单模块及其上�
 
 | 决策点 | 结论 |
 |---|---|
-| 接口风格 | 改为 RuoYi 的 RESTful（GET 查询 / POST 新增 / PUT 修改 / DELETE 删除），存量迁移见 PLAN.md 阶段 3 |
+| 接口风格 | 改为 RuoYi 的 RESTful（GET 查询 / POST 新增 / PUT 修改 / DELETE 删除）。存量迁移已完成（2026-12-13，PLAN.md 阶段 3），规范见 §8 |
+| 删除接口传参 | `DELETE /资源/{ids}`，id 逗号分隔放路径变量，Controller 用 `Array` 接（2026-12-13）。Spring 官方文档没有明写逗号拆分，按 §14 向负责人说明后选定 RuoYi 写法，已用测试坐实，见 §5 |
+| 非 CRUD 的状态变更 | 用 `PUT`（2026-12-13，上架接口由 `POST` 改为 `PUT`），见 §8 |
 | 成功码 | 保持后端一套：`0` 成功、`10000` 错误、`20000` 未授权；由前端 request.ts 适配这套码（PLAN.md 阶段 5） |
 | 公共模块装配 | 改为 Spring Boot 自动装配（AutoConfiguration + `AutoConfiguration.imports`），见 PLAN.md 阶段 1 |
 | Converter | 升级 mapstruct-plus（根 pom 已引入 starter 和 `MapstructUtils`；存量迁移见 PLAN.md 阶段 4） |
@@ -400,8 +439,8 @@ $MVN -o -B -pl gulimall-modules/gulimall-admin -am test   # 单模块及其上�
 | 写法简洁化 | 风格类 6 项仅记录，逐条单点验证可用后再定是否入规范（PLAN.md 阶段 9） |
 | 重构方式 | 一切写法替换/迁移一次一处、先验证再推广（PLAN.md「执行纪律」） |
 
-- 过渡原则：**新接口按 RESTful 写、新 Converter 用 mapstruct-plus 写**；存量代码在迁移完成前仍按本规范描述的现状对待。
-- 阶段 1、2 已完成；阶段 3 起的迁移开发尚未开始。
+- 过渡原则：**新 Converter 用 mapstruct-plus 写**；RESTful 已全部迁完，存量 Converter 在迁移完成前仍按本规范描述的现状对待。
+- 阶段 1、2、3 已完成；阶段 4 起的迁移开发尚未开始。
 
 **本规范新加的建议**（代码里还没形成惯例，可否决）：新代码的类头注释沿用较新的 `@author zhanghaofei` + `Create at yyyy/M/d` 模板（旧的 `@author Z` + `@since` 仍在多数文件里）；新增 Mapper 一律加 `@Mapper`。
 

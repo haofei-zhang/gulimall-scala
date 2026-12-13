@@ -1,7 +1,7 @@
 package cn.gulimall.product.controller
 
 import cn.gulimall.core.domain.ResultVo
-import org.springframework.web.bind.annotation.{PathVariable, PostMapping, RequestMapping, RestController}
+import org.springframework.web.bind.annotation.{PathVariable, PutMapping, RequestMapping, RestController}
 
 /**
  *
@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.{PathVariable, PostMapping, Reque
 @RequestMapping(Array("/spuInfo"))
 class SpuInfoController {
 
-  @PostMapping(Array("/{id}/up"))
+  @PutMapping(Array("/{id}/up"))
   def up(@PathVariable id: Long): ResultVo = {
     ResultVo.ok()
   }

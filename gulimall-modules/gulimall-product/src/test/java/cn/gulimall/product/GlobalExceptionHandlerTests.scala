@@ -81,7 +81,7 @@ class GlobalExceptionHandlerTests @Autowired()(mockMvc: MockMvc, objectMapper: O
   @DisplayName("真实接口：新增分类时父分类不存在，返回业务提示「父分类不存在」")
   def categoryInsertWithMissingParentReturnsBusinessMessage(): Unit = {
     // parentCid 取一个不存在的 id：service 在查不到父分类时就抛出异常，不会写库
-    val (status, body) = perform(post("/category/insert")
+    val (status, body) = perform(post("/category")
       .contentType(MediaType.APPLICATION_JSON)
       .content("""{"name":"异常处理试点","parentCid":2147483647}"""))
 
@@ -134,7 +134,7 @@ class GlobalExceptionHandlerTests @Autowired()(mockMvc: MockMvc, objectMapper: O
   @Test
   @DisplayName("请求的 Content-Type 不支持：code 为 10000 和固定文案")
   def unsupportedMediaTypeReturnsFixedMessage(): Unit = {
-    val (status, body) = perform(post("/category/insert").contentType(MediaType.TEXT_PLAIN).content("x"))
+    val (status, body) = perform(post("/category").contentType(MediaType.TEXT_PLAIN).content("x"))
 
     assertThat(status).isEqualTo(200)
     assertThat(body.get("code").asInt()).isEqualTo(10000)

@@ -3,7 +3,7 @@ package cn.gulimall.product.controller
 import cn.gulimall.core.domain.ResultVo
 import cn.gulimall.demo.model.dto.PmsCategoryDto
 import cn.gulimall.product.service.PmsCategoryService
-import org.springframework.web.bind.annotation.{GetMapping, PostMapping, RequestBody, RequestMapping, RestController}
+import org.springframework.web.bind.annotation.{DeleteMapping, GetMapping, PathVariable, PostMapping, PutMapping, RequestBody, RequestMapping, RestController}
 
 import java.util
 
@@ -21,21 +21,26 @@ class CategoryController(pmsCategoryService: PmsCategoryService) {
     ResultVo.ok(pmsCategoryService.listWithTree())
   }
 
-  @PostMapping(Array("/insert"))
+  @PostMapping
   def insert(@RequestBody pmsCategoryDto: PmsCategoryDto): ResultVo = {
     pmsCategoryService.insert(pmsCategoryDto)
     ResultVo.ok()
   }
 
-  @PostMapping(Array("/update"))
+  @PutMapping
   def update(@RequestBody pmsCategoryDto: PmsCategoryDto): ResultVo = {
     pmsCategoryService.update(pmsCategoryDto)
     ResultVo.ok()
   }
 
-  @PostMapping(Array("/delete"))
-  def delete(@RequestBody ids: util.List[Integer]): ResultVo = {
-    pmsCategoryService.delete(ids)
+  /**
+   * 批量删除
+   *
+   * @param catIds 路径变量，逗号分隔的分类 id，例如 DELETE /category/1,2,3
+   */
+  @DeleteMapping(Array("/{catIds}"))
+  def delete(@PathVariable catIds: Array[Integer]): ResultVo = {
+    pmsCategoryService.delete(util.Arrays.asList(catIds: _*))
     ResultVo.ok()
   }
 
