@@ -1,1 +1,3 @@
 cn.gulimall.web.autoconfigure.WebAutoConfiguration
+cn.gulimall.web.autoconfigure.GlobalExceptionAutoConfiguration
+cn.gulimall.web.autoconfigure.SaTokenExceptionAutoConfiguration

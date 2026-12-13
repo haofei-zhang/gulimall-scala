@@ -40,4 +40,12 @@ object ResultVo {
     getInstance(error)
   }
 
+  def error(error: IResultError, msg: String): ResultVo = {
+    getInstance(error).put("msg", msg)
+  }
+
+  def error(error: IResultError, msg: String, data: AnyRef): ResultVo = {
+    getInstance(error).put("msg", msg).put("data", data)
+  }
+
 }

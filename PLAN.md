@@ -1,7 +1,7 @@
 # gulimall-scala 补齐计划
 
 > 2026-12-11 制定。配套规范见 [AGENTS.md](./AGENTS.md)（§13 为本计划的决策依据）；本文件只定阶段、要点和验收标准，实现细节在开工时再展开。
-> 当前状态：**仅规划，未开工**。每个阶段开工前单独和负责人确认。
+> 当前状态：阶段 1、2 已完成（2026-12-12）；阶段 3 起未开工。每个阶段开工前单独和负责人确认。
 
 ## 背景
 
@@ -25,8 +25,9 @@
 
 ## 阶段 0：清理（随时可做，不依赖其他阶段）
 
-- `gulimall-service/` 删除（负责人自行处理，已拍板）。
-- `.gitignore` 的 `.DS_Store` 已修复（2026-12-11）。
+- [x] `gulimall-service/` 删除（负责人已于 2026-12-12 处理）。
+- [x] `.gitignore` 的 `.DS_Store` 已修复（2026-12-11）。
+- [x] 阶段 1 代码已提交：`289d41f`「公共模块自动装配」。
 
 验收：`git status` 干净，全量编译通过。
 
@@ -56,17 +57,41 @@
 - Jackson 的 `modules(...)` 改为 `modulesToInstall(...)`：**负责人决定（2026-12-12）不在本阶段处理**，推到阶段 5 前后端联调、出现具体问题时再定。背景：现有写法会关闭 Spring/Jackson 的模块自动发现（Spring Framework Javadoc 原文），`LocalDateTime` 等时间字段的序列化可能受影响；联调时若接口返回的时间格式异常，优先查这里。
 - [ ] product 模块编译时的 `FilerException: Attempt to recreate ... TableDef` 告警（既存问题，不影响构建）。
 
-## 阶段 2：异常体系设计（先讨论，后实现）
+## 阶段 2：异常体系设计 —— 已完成（2026-12-12）
 
-**目标**：一套现代、全面的异常体系，让业务提示能真正到达前端（现状 `ExceptionConfig` 把所有异常转成固定 `"ERROR"`）。
+**目标**：一套现代、全面的异常体系，让业务提示能真正到达前端。
 
-讨论议题（产出方案确认后再开发）：
-- 错误码分段规划（按模块/类型扩号段），扩展 `IResultError` / `ResultErrorEnum`。
-- 业务异常类（如 `BusinessException`）携带错误码；`ResultVo.error` 与异常的衔接。
-- 全局 handler 分层：参数校验失败（`BindException` / `MethodArgumentNotValidException`，目前校验注解完全没用上）、业务异常、`SaTokenException`、未知异常各自的结构化返回。
-- 与前端提示语义对齐（成功码 `0`/`10000`/`20000` 基准不变，见 §13）。
+**负责人拍板的三项（2026-12-12，均采用推荐方案）**：
+- HTTP 状态一律 200，语义全在 `code` 里。
+- 错误码按需细分：基准三码不变，只有需要被程序识别的错误才建码，`11000–17999` 按模块预留。
+- 全局处理放 common-web 自动装配，admin 的 `ExceptionConfig` 删除。
 
-验收：业务异常的中文提示出现在前端；参数校验失败返回结构化字段错误；全量编译通过。
+实际做法（日常要遵守的规范已写进 AGENTS.md §8）：
+- `common-core`：新增 `BusinessException`（Java）；`ResultErrorEnum` 增加 `PARAM_INVALID`（10001）、`BAD_REQUEST`（10002）、`FORBIDDEN`（20001），`ERROR` / `UNAUTHORIZED` 的提示改成中文；`ResultVo` 增加带 `msg`、`data` 的 `error` 重载。
+- `common-web`：`GlobalExceptionHandler`（Scala，继承 Spring 的 `ResponseEntityExceptionHandler`，只覆盖 `handleExceptionInternal` 一个出口）和 `SaTokenExceptionHandler`；两个自动配置类都带 `@ConditionalOnMissingBean`，服务里注册了自己的子类就让位。`spring-webmvc`、`sa-token-core` 声明为 optional 依赖。
+- 5 处 `throw new RuntimeException` 全部换成 `BusinessException`（product 分类 3 处、admin 登录 2 处）。
+- `SysLoginController.login` 加 `@Validated`，`LoginDto` 上已有的 `@NotBlank` 开始生效。
+
+与讨论稿的差异：
+- `SaTokenExceptionHandler` 单独成类，没有并进 `GlobalExceptionHandler`：一个类没法只让一部分方法「类不存在时不加载」，只能拆开，并用 `@Order` 保证它排在前面。
+- 多了一个讨论稿里没有的扩展方式：服务继承 `GlobalExceptionHandler` 注册为 Bean 后，自动配置让位（已验证）。
+- 校验失败的日志级别是 INFO（讨论稿写的是 WARN）：这是调用方的输入问题。
+
+验收结果：
+- 全量构建通过：21 个模块，39 个测试全绿（阶段 1 结束时 18 个，新增 21 个）。每个装配点都做了对照实验：未登记自动配置时红、登记后绿；去掉让位条件时红、恢复后绿。
+- 业务异常：5 处中文提示都到达响应体。其中「父分类不存在」「用户不存在」「密码错误」三处有接口级用例；「最多支持三级分类」「存在子分类，无法删除」是同一写法的替换，只验证了编译。
+- 参数校验：`POST /login` 空参数返回 `code:10001`、拼接的 `msg` 和 `data:[{field, message}]`；参数上直接标的约束、手动校验抛出的 `ConstraintViolationException` 也验证了。
+- 坐实了一个推断：拦截器里 `StpUtil.checkLogin()` 抛的 `NotLoginException` 能被 `@ExceptionHandler` 接住。
+- 「业务异常的中文提示出现在前端」只验证到接口响应层（MockMvc）。浏览器里真正显示要等阶段 5：当前前端对非 `200` 的码会以通知形式显示 `msg`，但未登录不会弹「重新登录」。
+
+**需要知道的副作用**：服务内不存在的地址现在也返回 HTTP 200 加 `{code:10000, msg:"请求地址不存在"}`，不再是 HTTP 404。这是「HTTP 一律 200」的直接结果，已验证。
+
+**遗留（本阶段未做）**：
+- [ ] 网关层错误统一：下游服务不可用时返回的不是 `{code, msg}`（推断，未实测），需要单独立项。
+- [ ] `MethodRetryAspect`、`AbstractMethodKeepOnceAspect` 里的 `RuntimeException`：推到阶段 7 / 9。
+- [ ] 「依赖 common-web 但没有 Sa-Token」时 `SaTokenExceptionAutoConfiguration` 让位的路径没有模块能实测。
+- [ ] 未登录的其他场景（过期、被顶、被踢）的提示映射没有逐个验证。
+- [ ] search 模块没有纳入（它不依赖 common-web）。
 
 ## 阶段 3：接口 RESTful 化
 
@@ -162,4 +187,4 @@
 ## 维护
 
 - 每阶段完成后：更新本文件该阶段状态，并同步 AGENTS.md 对应小节（§14 维护规则）。
-- 阶段 2 的方案讨论稿确认后补进 AGENTS.md §8。
+- 阶段 2 的方案已补进 AGENTS.md §8（2026-12-12）。

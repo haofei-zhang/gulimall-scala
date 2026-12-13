@@ -28,6 +28,25 @@
             <groupId>com.fasterxml.jackson.module</groupId>
             <artifactId>jackson-module-scala_2.13</artifactId>
         </dependency>
+        <!-- 全局异常处理用到 BusinessException、ResultVo -->
+        <dependency>
+            <groupId>cn.gulimall.demo</groupId>
+            <artifactId>gulimall-common-core</artifactId>
+            <version>1.0-SNAPSHOT</version>
+        </dependency>
+        <!-- 全局异常处理基于 Spring MVC；服务模块一般已通过 spring-boot-starter-web 引入，
+             这里声明为 optional，不向下传递；类不在时自动配置靠 @ConditionalOnClass 让位 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- Sa-Token 鉴权异常处理；同样声明为 optional，类不在时由 @ConditionalOnClass 让位 -->
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-core</artifactId>
+            <optional>true</optional>
+        </dependency>
     </dependencies>
 
 </project>

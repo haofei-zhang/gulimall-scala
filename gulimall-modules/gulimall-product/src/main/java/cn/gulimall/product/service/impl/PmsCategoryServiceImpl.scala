@@ -1,5 +1,6 @@
 package cn.gulimall.product.service.impl
 
+import cn.gulimall.core.exception.BusinessException
 import cn.gulimall.core.service.impl.ServiceImpl
 import cn.gulimall.demo.model.dto.PmsCategoryDto
 import cn.gulimall.demo.model.vo.PmsCategoryVo
@@ -58,12 +59,12 @@ class PmsCategoryServiceImpl(pmsCategoryMapper: PmsCategoryMapper,
     } else {
       val parent = pmsCategoryMapper.selectOneById(category.getParentCid)
       if (Objects.isNull(parent)) {
-        throw new RuntimeException("父分类不存在")
+        throw new BusinessException("父分类不存在")
       }
       category.setCatLevel(parent.getCatLevel + 1)
     }
     if (Integer.compare(category.getCatLevel, 3) > 0) {
-      throw new RuntimeException("最多支持三级分类")
+      throw new BusinessException("最多支持三级分类")
     }
     pmsCategoryMapper.insert(category)
   }
@@ -83,7 +84,7 @@ class PmsCategoryServiceImpl(pmsCategoryMapper: PmsCategoryMapper,
   override def delete(ids: util.List[Integer]): Unit = {
     val children = pmsCategoryMapper.listByParentCid(ids)
     if (CollUtil.isNotEmpty(children)) {
-      throw new RuntimeException("存在子分类，无法删除")
+      throw new BusinessException("存在子分类，无法删除")
     }
     pmsCategoryMapper.deleteBatchByIds(ids)
   }
