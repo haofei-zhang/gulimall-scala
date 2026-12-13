@@ -1,7 +1,7 @@
 # gulimall-scala 补齐计划
 
 > 2026-12-11 制定。配套规范见 [AGENTS.md](./AGENTS.md)（§13 为本计划的决策依据）；本文件只定阶段、要点和验收标准，实现细节在开工时再展开。
-> 当前状态：阶段 1、2 已完成（2026-12-12），阶段 3 已完成（2026-12-13）；阶段 4 起未开工。每个阶段开工前单独和负责人确认。
+> 当前状态：阶段 1、2 已完成（2026-12-12），阶段 3、4 已完成（2026-12-13）；阶段 5 起未开工。每个阶段开工前单独和负责人确认。
 
 ## 背景
 
@@ -55,7 +55,7 @@
 - [x] gateway 起点测试：补 `spring-boot-starter-test` 依赖，加启动基线测试。
 - [x] `@MethodLog` / `@MethodRetry` 的行为测试：造一个用到这两个注解的测试 Bean，验证切面真的拦截并生效。
 - Jackson 的 `modules(...)` 改为 `modulesToInstall(...)`：**负责人决定（2026-12-12）不在本阶段处理**，推到阶段 5 前后端联调、出现具体问题时再定。背景：现有写法会关闭 Spring/Jackson 的模块自动发现（Spring Framework Javadoc 原文），`LocalDateTime` 等时间字段的序列化可能受影响；联调时若接口返回的时间格式异常，优先查这里。
-- [ ] product 模块编译时的 `FilerException: Attempt to recreate ... TableDef` 告警（既存问题，不影响构建）。
+- [ ] `FilerException: Attempt to recreate ... TableDef` 告警（既存问题，不影响构建）。来源已在阶段 4 查清，见阶段 4 的遗留。
 
 ## 阶段 2：异常体系设计 —— 已完成（2026-12-12）
 
@@ -125,16 +125,35 @@
 **遗留（本阶段未做）**：
 - [ ] **新增分类有两种情形写不进库**（既存缺陷，已验证）：不带 `parentCid`（即新增顶级分类）时报 `Column 'parent_cid' cannot be null`；省略 `sort` 等可选字段时报 `Column 'sort' cannot be null`。前端只看到「系统异常，请稍后重试」。原因是 `PmsCategoryServiceImpl.insert` 用 `insert(entity)`，null 字段显式写库。建议换成 `insertSelective`（官方文档：忽略 null，数据库默认值才生效），一行改动，两种情形一起解决。负责人决定（2026-12-13）不在本阶段修，留到阶段 7 统一修：前后端联调时能更清晰地观测这个问题。
 
-## 阶段 4：Converter 升级 mapstruct-plus（可穿插）
+## 阶段 4：Converter 升级 mapstruct-plus —— 已完成（2026-12-13）
 
 **目标**：从原生 MapStruct 迁到 mapstruct-plus（根 pom 已引入 starter 与 `MapstructUtils`）。
 
-要点：
-- `gulimall-model` 的 pom 补 mapstruct-plus 依赖。
-- 现有 `MenuConverter`、`CategoryConverter` 迁移：`@AutoMapper(target = …)` 标在源模型类上，调用走 `MapstructUtils.convert()`；`MenuConverter` 里 `fillChildrenMenu` 这类辅助逻辑保留为普通方法。
-- 注意保持现有忽略字段语义（`del`、`catLevel`、`children` 等）。
+实际做法（与原计划的差异已标注；日常要遵守的规范已写进 AGENTS.md §4、§5、§6）：
+- **版本定为 1.5.3**（负责人 2026-12-13 选定；原 pom 是 1.5.0）。依据是官方「类库 / Starter 集成指南」：1.5.3 之前生成的 Mapper 实现类靠消费方应用的包扫描注册，扫不到时「编译与启动均正常，运行期才抛 cannot find converter」。本项目的转换关系标在 model 模块，包 `cn.gulimall.demo.model.*` 不在 `cn.gulimall.admin` / `cn.gulimall.product` 的扫描范围内，正好是这种情形。1.5.3 起改为编译期清单 `META-INF/mapstruct-plus/module-mappers` 注册。
+- `gulimall-model/pom.xml` 补 `mapstruct-plus-spring-boot-starter`（原计划写的是「mapstruct-plus 依赖」）。
+- **差异**：去掉了根 pom 对 MapStruct 1.5.5.Final 的版本管理，以及 model pom 里的 `mapstruct`、`mapstruct-processor` 显式依赖。依据是官方安装页「由于其已经内嵌 Mapstruct，请不要再引入 Mapstruct 相关依赖」；而且原配置自相矛盾——实际在跑的注解处理器是 1.6.3（mapstruct-plus 1.5.0 内嵌的版本），运行时却被钉在 1.5.5.Final。**这一条是按推荐做法执行的，负责人没有单独确认，不同意可以单独撤回。**
+- 三处转换逐个迁移。每处都是：先补基线用例并在旧实现下跑绿 → 迁移 → 用例仍绿 → 做一轮变异对照。
+  1. `PmsCategory` → `PmsCategoryVo`（原来是 `BeanUtils.copyProperties`）：新增分类树用例。
+  2. `PmsCategoryDto` → `PmsCategory`（原 `CategoryConverter.toPo`）：沿用 `CategoryControllerTests` 里核对落库的 7 个用例。
+  3. `SysMenu` → `SysMenuVo`（原 `MenuConverter.toVo`）：新增菜单导航用例（造用户 → 真实登录 → 把整棵菜单树与库逐节点比对）。
+- `CategoryConverter`、`MenuConverter` 已删除；`MenuConverter.fillChildrenMenu` 改成 `SysLoginServiceImpl` 的私有方法。
+- **差异**：原计划「保持现有忽略字段语义（`del`、`catLevel`、`children` 等）」里列的字段，全部是只存在于目标类的字段。mapstruct-plus 的 `@AutoMapping(ignore = true)` 只能标在源类字段上，这类字段没有地方可标，实际靠默认策略 `unmappedTargetPolicy = IGNORE` 跳过。等价性改为核对生成物。
+- **差异**：原计划没提反向转换。实际三个注解都带了 `reverseConvertGenerate = false`，只生成用到的方向（不写的话每个方向都会生成一份）。
 
-验收：迁移后转换结果与原实现一致，编译无 `Unmapped target property` 警告。
+验收结果：
+- 全量构建通过：21 个模块，52 个测试全绿（阶段 3 结束时 50 个，新增 2 个）。
+- 等价性：三处生成物逐字段核对过，赋值的字段集合与原实现一致，目标类独有的字段没有被赋值。
+- 每处都有对照：旧实现下基线用例绿 → 迁移后绿；临时去掉 `@AutoMapper` → 红（`cannot find converter`）；临时忽略一个源字段（分类的 `sort`、菜单的 `icon`）→ 用例在该字段处红；恢复后绿。
+- 顺带实测：同一个应用依赖两个带转换器的 model 模块（product 依赖 product-model 和 search-model）时，两边的转换都可用，连续 5 次构建各模块生成的适配类都不同名。官方 FAQ 说的「多模块同名适配类冲突」在 1.5.3 下没有出现。
+
+**原计划的验收项有一句作废**：「编译无 `Unmapped target property` 警告」。这句对原生 MapStruct 成立，mapstruct-plus 默认忽略这类字段，本来就不会告警。
+
+**遗留（本阶段未做）**：
+- [ ] **增量构建不重新生成转换器**（既有的构建问题，原因已查清，未修，**待负责人决定怎么处理**）。根 pom 把 `scala-maven-plugin` 的 `compile` 绑在 `process-resources` 阶段，它先把 Java 源码编一遍；`maven-compiler-plugin` 只在 clean 构建里再编一遍，而注解处理器只配在后者上。结果是新增或修改 `@AutoMapper` 后直接 `compile`，转换器还是旧的，运行时才报 `cannot find converter`（已验证）。现在先靠 `clean` 构建绕开（AGENTS.md §12）。根治需要调整 scala 插件与 compiler 插件的分工，牵涉全部模块，超出阶段 4 的范围，建议单独立项。
+- [ ] `FilerException: Attempt to recreate ... TableDef`：与上一条同源，出在 `gulimall-admin-model`、`gulimall-product-model`（此前记成 product 模块，已更正）。
+- [ ] IDEA 里的表现没有验证（本次只用 Maven 命令行）。改了 pom 或加了 `@AutoMapper` 要 Reload Maven + Rebuild。
+- [ ] 目标类多出来的字段没有任何编译期提醒。是否收紧 mapstruct-plus 的全局策略（把 `unmappedTargetPolicy` 设为 WARN 或 ERROR）待定；现状是默认忽略，规范见 AGENTS.md §6。
 
 ## 阶段 5：前端适配 plus-ui
 
@@ -190,8 +209,8 @@
 ## 阶段 9：写法简洁化整改（2026-12-11 梳理，执行严格遵循上述执行纪律）
 
 减行数类（前两项与阶段 4 合并做）：
-- [ ] PO→VO 手动复制改 `MapstructUtils.convert`（PmsCategoryServiceImpl 等）
-- [ ] `@Mappings` 全字段罗列精简为只写 ignore 项（MenuConverter、CategoryConverter）
+- [x] PO→VO 手动复制改 `MapstructUtils.convert`（PmsCategoryServiceImpl 等）——阶段 4 已完成（2026-12-13）。
+- [x] `@Mappings` 全字段罗列精简为只写 ignore 项（MenuConverter、CategoryConverter）——阶段 4 已完成（2026-12-13）：两个类已删除，同名字段自动映射，只剩目标类独有的字段需要留意。
 - [ ] 验证码 base64 改 `ImgUtil.toBase64`（SysCaptchaServiceImpl）
 - [ ] 树填充递归抽 common `TreeUtils`（fillChildren / fillChildrenMenu 两处合一）
 
@@ -211,3 +230,4 @@
 - 每阶段完成后：更新本文件该阶段状态，并同步 AGENTS.md 对应小节（§15 维护规则）。
 - 阶段 2 的方案已补进 AGENTS.md §8（2026-12-12）。
 - 阶段 3 的规范已补进 AGENTS.md §5、§8、§13（2026-12-13）。
+- 阶段 4 的规范已补进 AGENTS.md §2、§4、§5、§6、§11、§12、§13（2026-12-13）。

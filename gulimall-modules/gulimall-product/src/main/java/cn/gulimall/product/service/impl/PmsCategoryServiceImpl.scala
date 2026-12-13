@@ -2,13 +2,13 @@ package cn.gulimall.product.service.impl
 
 import cn.gulimall.core.exception.BusinessException
 import cn.gulimall.core.service.impl.ServiceImpl
+import cn.gulimall.core.utils.MapstructUtils
 import cn.gulimall.demo.model.dto.PmsCategoryDto
+import cn.gulimall.demo.model.po.PmsCategory
 import cn.gulimall.demo.model.vo.PmsCategoryVo
-import cn.gulimall.product.converter.CategoryConverter
 import cn.gulimall.product.mapper.PmsCategoryMapper
 import cn.gulimall.product.service.PmsCategoryService
 import cn.hutool.core.collection.CollUtil
-import org.springframework.beans.BeanUtils
 import org.springframework.stereotype.Service
 
 import java.util.Objects
@@ -21,17 +21,14 @@ import java.{lang, util}
  * @since 2024/7/2 下午11:23
  */
 @Service
-class PmsCategoryServiceImpl(pmsCategoryMapper: PmsCategoryMapper,
-                             categoryConverter: CategoryConverter) extends ServiceImpl with PmsCategoryService{
+class PmsCategoryServiceImpl(pmsCategoryMapper: PmsCategoryMapper) extends ServiceImpl with PmsCategoryService{
 
   override def listWithTree(): util.List[PmsCategoryVo] = {
     val categoryList = pmsCategoryMapper.selectAll()
 
-    val categoryMap: util.Map[lang.Integer, util.List[PmsCategoryVo]] = categoryList.stream().map(category => {
-      val vo = new PmsCategoryVo
-      BeanUtils.copyProperties(category, vo)
-      vo
-    }).collect(Collectors.groupingBy((x: PmsCategoryVo) => x.getParentCid))
+    val categoryMap: util.Map[lang.Integer, util.List[PmsCategoryVo]] =
+      MapstructUtils.convert(categoryList, classOf[PmsCategoryVo]).stream()
+        .collect(Collectors.groupingBy((x: PmsCategoryVo) => x.getParentCid))
 
     val rootCategory = categoryMap.get(0)
 
@@ -53,7 +50,7 @@ class PmsCategoryServiceImpl(pmsCategoryMapper: PmsCategoryMapper,
 
 
   override def insert(pmsCategoryDto: PmsCategoryDto): Unit = {
-    val category = categoryConverter.toPo(pmsCategoryDto)
+    val category = MapstructUtils.convert(pmsCategoryDto, classOf[PmsCategory])
     if (Objects.isNull(category.getParentCid)) {
       category.setCatLevel(1)
     } else {
@@ -70,7 +67,7 @@ class PmsCategoryServiceImpl(pmsCategoryMapper: PmsCategoryMapper,
   }
 
   override def update(pmsCategoryDto: PmsCategoryDto): Unit = {
-    val category = categoryConverter.toPo(pmsCategoryDto)
+    val category = MapstructUtils.convert(pmsCategoryDto, classOf[PmsCategory])
     category.setCatLevel(null)
     category.setParentCid(null)
     pmsCategoryMapper.update(category)

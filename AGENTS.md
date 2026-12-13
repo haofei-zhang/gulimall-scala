@@ -1,17 +1,17 @@
 # gulimall-scala 项目规范
 
 > **使用方式（写给后续任务）**：动手前先通读本文件，用它确定约束和文件落点；本文件没写到的细节才去读源码，且只读任务涉及的那几个文件。
-> 本文件由代码归纳而来（归纳于 2026-12-11，阶段 1 完成后更新于 2026-12-12、对应提交 `289d41f`；阶段 2 完成后再次更新于 2026-12-12；阶段 3 完成后更新于 2026-12-13）。**与代码不一致时以代码为准**，并在完成任务的同一轮更新本文件。
+> 本文件由代码归纳而来（归纳于 2026-12-11，阶段 1 完成后更新于 2026-12-12、对应提交 `289d41f`；阶段 2 完成后再次更新于 2026-12-12；阶段 3、阶段 4 完成后更新于 2026-12-13）。**与代码不一致时以代码为准**，并在完成任务的同一轮更新本文件。
 > 标「已验证」的是实际跑过的；标「推断」的是读代码得出、未实际运行确认的。
 
 ## 1. 项目定位与现状
 
-《谷粒商城》学习项目的 Scala 版：Spring Boot 3.2.5 + Spring Cloud 2023.0.1 + Spring Cloud Alibaba 2023.0.1.0（Nacos 注册与配置、Gateway）+ MyBatis-Flex 1.8.9 + Sa-Token 1.37.0；Java 21 / Scala 2.13.11；Maven 多模块；groupId `cn.gulimall.demo`，版本 `1.0-SNAPSHOT`。后台管理前端是 RuoYi-Vue-Plus 的 plus-ui 5.5.1-2.5.1 脚手架，基本未改。
+《谷粒商城》学习项目的 Scala 版：Spring Boot 3.2.5 + Spring Cloud 2023.0.1 + Spring Cloud Alibaba 2023.0.1.0（Nacos 注册与配置、Gateway）+ MyBatis-Flex 1.8.9 + Sa-Token 1.37.0 + mapstruct-plus 1.5.3（对象转换）；Java 21 / Scala 2.13.11；Maven 多模块；groupId `cn.gulimall.demo`，版本 `1.0-SNAPSHOT`。后台管理前端是 RuoYi-Vue-Plus 的 plus-ui 5.5.1-2.5.1 脚手架，基本未改。
 
 - 背景：2024 年初按尚硅谷《谷粒商城》课程立项（当时前端是另一套后台脚手架），Scala+Java 混合开发是为学习 Scala 而做的刻意选择；2025 年底接触 RuoYi-Vue-Plus 后把前端换成 plus-ui 并重组了包结构，重组后仅验证过项目能启动。
 - 当前目标：逐步补齐项目，优先让后端适配 plus-ui 前端（换前端后尚未做适配）；商品上架到 ES 只写了一半。
 - README 里写的 Dubbo、Sentinel、Seata 都没接入（Dubbo 只在根 pom 的 `dependencyManagement` 里声明）。
-- 测试从 2026-12-12 起才建立（此前为零），现有 50 个：admin 22（启动基线 + 三个公共模块的自动装配 + 两个切面的行为 + 全局异常处理 8 + 接口清单 1）、product 26（启动基线 + 逻辑删除行为 + 全局异常处理 10 + 扩展方式 3 + 分类接口 9 + 接口清单 1）、gateway 1、search 1（启动基线）。规范见 §12。建表语句在 `doc/mysql/*.sql`。
+- 测试从 2026-12-12 起才建立（此前为零），现有 52 个：admin 23（启动基线 + 三个公共模块的自动装配 + 两个切面的行为 + 全局异常处理 8 + 接口清单 1 + 菜单导航 1）、product 27（启动基线 + 逻辑删除行为 + 全局异常处理 10 + 扩展方式 3 + 分类接口 10 + 接口清单 1）、gateway 1、search 1（启动基线）。规范见 §12。建表语句在 `doc/mysql/*.sql`。
 
 ## 2. 模块地图
 
@@ -20,8 +20,8 @@
 | `gulimall-common/gulimall-common-core` | `cn.gulimall.core` | 统一返回体、错误码、业务异常 `BusinessException`、工具类、常量、AOP 注解（工具类和常量多数移植自 RuoYi-Vue-Plus）；自动配置 `CoreAutoConfiguration` | 可用 |
 | `gulimall-common/gulimall-common-mybatis` | `cn.gulimall.mybatis` | 只有 `MybatisFlexAutoConfiguration`：用官方 `MyBatisFlexCustomizer` 把逻辑删除列设为 `del` | 可用（admin、product 依赖） |
 | `gulimall-common/gulimall-common-web` | `cn.gulimall.web` | `WebAutoConfiguration`（给 Jackson 注册 Scala 模块）；全局异常处理：`GlobalExceptionAutoConfiguration` + `handler/GlobalExceptionHandler`，类路径里有 Sa-Token 时再加 `SaTokenExceptionAutoConfiguration` + `handler/SaTokenExceptionHandler` | 可用（admin、product 依赖） |
-| `gulimall-model/gulimall-admin-model` | `cn.gulimall.demo.model` | `sys_` 表 6 张的 PO/TableDef，`LoginDto`、`SysMenuVo`、`VerifyCodeResultVo` | 可用 |
-| `gulimall-model/gulimall-product-model` | `cn.gulimall.demo.model`（与 admin-model 同包） | `pms_` 表 13 张的 PO/TableDef，`PmsCategoryDto`、`PmsCategoryVo` | 可用 |
+| `gulimall-model/gulimall-admin-model` | `cn.gulimall.demo.model` | `sys_` 表 6 张的 PO/TableDef，`LoginDto`、`SysMenuVo`、`VerifyCodeResultVo`；对象转换关系标在源类上（`SysMenu` → `SysMenuVo`） | 可用 |
+| `gulimall-model/gulimall-product-model` | `cn.gulimall.demo.model`（与 admin-model 同包） | `pms_` 表 13 张的 PO/TableDef，`PmsCategoryDto`、`PmsCategoryVo`；对象转换关系标在源类上（`PmsCategoryDto` → `PmsCategory`、`PmsCategory` → `PmsCategoryVo`） | 可用 |
 | `gulimall-model/gulimall-search-model` | `cn.gulimall.search.model` | `SkuEsModel` | 可用 |
 | `gulimall-modules/gulimall-gateway` | `cn.gulimall.gateway` | Spring Cloud Gateway（webflux）+ 全局 CORS | 可用 |
 | `gulimall-modules/gulimall-admin` | `cn.gulimall.admin` | 登录/验证码/菜单导航/用户信息 | 可用 |
@@ -33,7 +33,7 @@
 | `gulimall-ui` | — | 前端，独立 npm 工程 | 脚手架 |
 
 - 根 pom 聚合四个：`gulimall-common`、`gulimall-model`、`gulimall-modules`、`gulimall-test`。
-- **依赖方向**：admin、product 依赖 `common-core` + `common-web` + `common-mybatis` 和自己的 `xxx-model`；product 额外依赖 `search-model`。search、gateway 不依赖任何内部模块，**但它们的启动类是 Scala 写的，必须自己声明 `scala-library`**（gateway 曾漏掉，导致运行时 `NoClassDefFoundError: scala/Function0`，2026-12-12 补上）。服务模块之间互不依赖，model 不依赖任何服务，common 不依赖 model。`common-web` 依赖 `common-core`；它用到的 `spring-webmvc`、`sa-token-core` 是 **optional** 依赖，不向下传递，所以 common-web 里按类是否存在决定是否生效的自动配置类都带 `@ConditionalOnClass`。
+- **依赖方向**：admin、product 依赖 `common-core` + `common-web` + `common-mybatis` 和自己的 `xxx-model`；product 额外依赖 `search-model`。search、gateway 不依赖任何内部模块，**但它们的启动类是 Scala 写的，必须自己声明 `scala-library`**（gateway 曾漏掉，导致运行时 `NoClassDefFoundError: scala/Function0`，2026-12-12 补上）。服务模块之间互不依赖，model 不依赖任何服务，common 不依赖 model。`common-web` 依赖 `common-core`；它用到的 `spring-webmvc`、`sa-token-core` 是 **optional** 依赖，不向下传递，所以 common-web 里按类是否存在决定是否生效的自动配置类都带 `@ConditionalOnClass`。model 模块依赖 `mapstruct-plus-spring-boot-starter`：PO/DTO/VO 上的 `@AutoMapper` 在编译 model 模块时生成转换器（版本由根 pom 管理，规范见 §6）。
 - **公共模块一律走自动装配**（`@AutoConfiguration` + `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`），服务引入依赖即生效，**不要给启动类加 `scanBasePackages`**。给 common 模块新增需要注册的 Bean 时：放进该模块的 `XxxAutoConfiguration`，用 `@Import` 导入或声明 `@Bean`；**不要用 `@ComponentScan`，类上也不要再标 `@Component`**（Spring Boot 文档要求自动配置类不开组件扫描，避免重复注册）。自动配置类放各模块的 `autoconfigure` 包，且必须是**顶层类**（Scala 里嵌在 class 内部的类不是静态的，不能当配置类）；一个关注点一个顶层自动配置类，各自登记到 `AutoConfiguration.imports`。
 - `gulimall-modules/gulimall-ware/src/main/java` 是未入库的空遗留目录，**不是模块，不要往里放代码**。（`gulimall-service/` 已于 2026-12-12 由负责人删除。）
 
@@ -47,6 +47,7 @@
 | 全局异常处理 | `gulimall-common/gulimall-common-web/src/main/java/cn/gulimall/web/handler/`，装配在同模块的 `autoconfigure/` |
 | 某服务的接口清单 | §8「接口清单」表（源头是 `gulimall-modules/<服务>/src/main/java/cn/gulimall/<服务>/controller/`，由各服务的 `ApiInventoryTests` 与表比对） |
 | 某张表的实体与列 | `gulimall-model/gulimall-<服务>-model/src/main/java/cn/gulimall/demo/model/po/`，列在 `po/table/XxxTableDef.java` |
+| 两个类之间怎么转换、实际映射了哪些字段 | 源类上的 `@AutoMapper(target = …)`（见 §6）；生成的实现类在 `gulimall-model/gulimall-<服务>-model/target/generated-sources/annotations/`，构建后才有 |
 | 某服务加载哪些 Nacos 配置 | `gulimall-modules/<服务>/src/main/resources/bootstrap.yml` |
 | 网关路由 | `gulimall-modules/gulimall-gateway/src/main/resources/bootstrap.yml` |
 | 前端请求封装 | `gulimall-ui/src/utils/request.ts` |
@@ -78,12 +79,12 @@
 |---|---|---|
 | 启动类、Config、Controller、Service（trait + impl）、Mapper | Scala | 服务模块 `src/main/java` |
 | PO、TableDef、DTO、VO | Java + Lombok | model 模块 `src/main/java` |
-| Converter | Java + MapStruct | 服务模块 `converter/` |
+| 对象转换关系 | Java：`@AutoMapper` 标在 model 模块的**源类**上，编译时生成转换器 | 服务模块里没有 `converter/` 包，调用在 Scala 的 ServiceImpl 里走 `MapstructUtils.convert()`（见 §6） |
 | 异常类（`BusinessException`）、错误码枚举 | Java | common-core |
 | 自动配置类、全局异常处理（advice） | Scala（`CoreAutoConfiguration` 是 Java） | common 模块的 `autoconfigure/`、`handler/` |
 | 工具类、常量、枚举、AOP | Java（少数 Scala） | common-core |
 
-- Scala 和 Java 都放在 `src/main/java`，没有 `src/main/scala`；两者混合编译，Scala 可以直接引用同模块的 Java 类（如 `SysLoginServiceImpl` 用 `MenuConverter`）。
+- Scala 和 Java 都放在 `src/main/java`，没有 `src/main/scala`；两者混合编译，Scala 可以直接引用同模块的 Java 类（如 `SysLoginServiceImpl` 用 `LoginDto`）。
 - **数据类用 Java**：Lombok 对 Scala 类不生效，所以需要 getter/setter 的 PO/DTO/VO 都是 Java Bean。
 - **出入参和跨层数据一律用 Java 类型**：集合写 `java.util.List` / `java.util.Map`，不要把 Scala 的 `List`、`Option`、`Map`、`case class` 放进 `ResultVo` 或 Service 签名。现有代码 100% 如此。
 - `ResultVo.ok(data)` 的参数类型是 `AnyRef`，基本类型要先装箱。
@@ -105,6 +106,7 @@
 - 判空用 `java.util.Objects.isNull / nonNull / equals` 和 hutool 的 `CollUtil.isEmpty / isNotEmpty`。
 - 引用 Java 类型：`import java.util` 后写 `util.List[...]`；需要 `Integer` 时 `import java.{lang, util}` 后写 `lang.Integer`（避开 Scala 的 `Int`）。
 - 可以直接用 Java Stream，lambda 要标参数类型：`.map((x: SysMenuVo) => x.getParentId)`。
+- 对象转换统一调 `MapstructUtils.convert(...)`：单个对象写 `MapstructUtils.convert(dto, classOf[PmsCategory])`，列表写 `MapstructUtils.convert(list, classOf[PmsCategoryVo])`，两个重载在 Scala 里都能直接解析（已验证，2026-12-13）。详见 §6。
 - 业务条件不满足时抛 `throw new BusinessException("中文提示")`，不要用 `RuntimeException`（会被全局异常处理当成未知异常，提示到不了前端）。详见 §8。
 - 注释里不要出现字面量 `/**`（如路径通配符）：Scala 的块注释可以嵌套，写上去会把注释撑开，报 `unclosed comment`（2026-12-13 把 `/probe/**` 写进注释又踩过一次）。
 
@@ -142,11 +144,18 @@ class CategoryController(pmsCategoryService: PmsCategoryService) {
 
 ```scala
 @Service
-class PmsCategoryServiceImpl(pmsCategoryMapper: PmsCategoryMapper,
-                             categoryConverter: CategoryConverter) extends ServiceImpl with PmsCategoryService {
+class PmsCategoryServiceImpl(pmsCategoryMapper: PmsCategoryMapper) extends ServiceImpl with PmsCategoryService {
 
   override def listWithTree(): util.List[PmsCategoryVo] = {
-    ...
+    val categoryList = pmsCategoryMapper.selectAll()
+
+    val categoryMap: util.Map[lang.Integer, util.List[PmsCategoryVo]] =
+      MapstructUtils.convert(categoryList, classOf[PmsCategoryVo]).stream()
+        .collect(Collectors.groupingBy((x: PmsCategoryVo) => x.getParentCid))
+
+    val rootCategory = categoryMap.get(0)
+    fillChildren(rootCategory, categoryMap)
+    rootCategory
   }
 }
 ```
@@ -175,14 +184,21 @@ class KaptchaConfig {
 }
 ```
 
-## 6. Java 数据类与 Converter 约定
+## 6. Java 数据类与对象转换约定
 
-- **PO / TableDef 是生成物**（见 §12），不要手写字段；字段名是表列名的驼峰形式，表里的历史拼写保持原样（现有 `catelogId` 和 `catalogId` 两种）。
+- **PO / TableDef 是生成物**（见 §12），不要手写字段；字段名是表列名的驼峰形式，表里的历史拼写保持原样（现有 `catelogId` 和 `catalogId` 两种）。PO 上除了生成内容，只多一个类级的 `@AutoMapper`（见下）。
 - PO 固定写法：`@Data @Builder @NoArgsConstructor @AllArgsConstructor` + `@Table("表名")` + `implements Serializable` + `@Serial serialVersionUID = 1L`；自增主键 `@Id(keyType = KeyType.Auto)`；字段用包装类型（`Integer`、`Long`、`BigDecimal`、`Boolean`、`LocalDateTime`）；每个字段带中文 javadoc。
 - 命名：类名是表名驼峰（`pms_category` → `PmsCategory`），TableDef 是 `XxxTableDef`，放 `po/table/`；入参 `XxxDto` 放 `dto/`，出参 `XxxVo` 放 `vo/`，都是 `@Data` 平铺字段。校验注解用 `jakarta.validation.constraints.*`。
-- Converter（现状）：Java + 原生 `@Mapper(componentModel = "spring")`，放服务模块 `converter/`，方法名 `toPo(dto)` / `toVo(po)`，用 `@Mappings` 逐字段列出，忽略的标 `ignore = true`；需要辅助方法时用 `abstract class`（见 `MenuConverter`）。
-- **已定升级 mapstruct-plus（见 §13）**：新代码在源模型类上标 `@AutoMapper(target = XxxVo.class)`，用 `MapstructUtils.convert()` 转换，不再手写原生 `@Mapper` 接口；`gulimall-model` 目前没有 mapstruct-plus 依赖，迁移时补（PLAN.md 阶段 4）。
-- 简单的 PO → VO 也直接用 `BeanUtils.copyProperties`（见 `PmsCategoryServiceImpl.listWithTree`），两种并存。
+- **对象转换用 mapstruct-plus**（2026-12-13 阶段 4 迁完存量，决策见 §13）：
+  - 写法：在**源类**上标 `@AutoMapper(target = 目标类.class, reverseConvertGenerate = false)`，同名字段自动映射；方向是 Dto → PO、PO → Vo。`reverseConvertGenerate = false` 表示不生成反方向的转换器（默认会生成）。
+  - 调用：Scala 的 ServiceImpl 里写 `MapstructUtils.convert(源, classOf[目标])`，见 §5。
+  - 生成物：`源类To目标类Mapper` 接口和实现类，放在**源类同包**，在 model 模块的 `target/generated-sources/annotations/` 下。注册靠编译期写出的清单 `META-INF/mapstruct-plus/module-mappers`，**不依赖应用的包扫描**（1.5.3 起，已验证）。
+  - **不再手写原生 MapStruct 的 `@Mapper` 接口**：`MenuConverter`、`CategoryConverter` 已删除，`BeanUtils.copyProperties` 的两处用法也已替换。
+- **只存在于目标类的字段不赋值，也不用标忽略**（Vo 的 `children`、`parentName`，PO 的 `del`、`catLevel`）：mapstruct-plus 的 `@AutoMapping(ignore = true)`，官方文档只给了标在源类字段上的用法，目标类独有的字段没有地方可标，靠它的默认策略 `unmappedTargetPolicy = IGNORE` 跳过。原生 MapStruct 对这类字段默认告警，mapstruct-plus 不告警。**后果：给 Vo 加了字段而源类没有同名字段时，没有任何编译期提醒**，字段会是 null，要核对就去看生成的实现类（已验证，2026-12-13）。
+- 源类有、目标类没有的字段（如 PO 转 Vo 时的 `del`）同样被跳过。
+- 生成物用 `new` + setter 赋值，不用 Lombok 的 builder（mapstruct-plus 默认 `disableBuilder = true`）。
+- 转换之外的辅助逻辑写成 ServiceImpl 的私有方法，不放进转换器：`SysLoginServiceImpl.fillChildrenMenu`、`PmsCategoryServiceImpl.fillChildren`。
+- **依赖与版本**：`gulimall-model/pom.xml` 和 common-core 都依赖 `mapstruct-plus-spring-boot-starter`；注解处理器 `mapstruct-plus-processor` 配在根 pom 的 `annotationProcessorPaths`。**不要在 pom 里单独声明 `org.mapstruct:*`**（官方安装页：已内嵌 MapStruct，再引入会有版本差异），MapStruct 的版本跟 mapstruct-plus 走，现在是 1.6.3。
 
 ## 7. MyBatis-Flex 约定
 
@@ -280,7 +296,8 @@ class KaptchaConfig {
 | `utils.StreamUtils` | 集合转 Map、分组、join |
 | `utils.ServletUtils` | 请求、响应、客户端 IP |
 | `utils.SpringUtils` | 静态取 Bean |
-| `utils.ObjectUtils`、`NetUtils`、`MessageUtils`、`ValidatorUtils`、`MapstructUtils` | 见名知意 |
+| `utils.ObjectUtils`、`NetUtils`、`MessageUtils`、`ValidatorUtils` | 见名知意 |
+| `utils.MapstructUtils` | 对象转换入口：`convert(对象, classOf[目标])`、`convert(列表, classOf[目标])`，见 §6 |
 | `utils.regex.RegexUtils`、`RegexValidator`、`factory.RegexPatternPoolFactory` | 正则 |
 | `constant.*` | `CacheConstants`、`CacheNames`、`Constants`、`GlobalConstants`、`HttpStatus`、`RegexConstants`、`SystemConstants`、`TenantConstants` |
 | `enums.LoginType`、`UserStatus` | 枚举 |
@@ -332,7 +349,9 @@ common-web 里可复用的：
 - search 模块不依赖 common-web，没有全局异常处理。
 - 类路径里没有 Sa-Token 时 `SaTokenExceptionAutoConfiguration` 不加载：按 Spring Boot 文档的写法，但**没有实测**——现有模块里没有「依赖 common-web 却没有 Sa-Token」的组合。
 - 未登录的几种场景里，只有「没带 token」做过接口级验证；已过期、被顶下线、被踢下线等提示是查表得出，没有逐个验证。
-- product 模块每次编译都会报一批 `FilerException: Attempt to recreate a file ... TableDef`：`pms_*` 的 TableDef 既手写了一份、注解处理器又想自动生成同名类。不影响构建，但是个既存问题，待处理。
+- **Java 源码被编两遍，增量构建时第二遍不跑**（既存问题，2026-12-13 阶段 4 查清，未修，待负责人决定怎么改）：根 pom 把 `scala-maven-plugin` 的 `compile` 绑在 `process-resources` 阶段，它先把模块里的 Java 源码用 javac 编一遍；随后的 `maven-compiler-plugin` 在 clean 构建里把这些 Java 源码再编一遍。**只有第二遍走根 pom 配置的 `annotationProcessorPaths`**（lombok、`mapstruct-plus-processor` 等）；第一遍按类路径发现处理器，跑的是 lombok 和 `mybatis-flex-processor`。增量构建时第一遍已经把 class 编出来，`maven-compiler-plugin` 报 `Nothing to compile` 就跳过了——**新增或修改 `@AutoMapper` 后直接 `compile`，转换器不会重新生成**，要到运行时才报 `cannot find converter`（已验证）。`clean compile` 即恢复正常。
+- `FilerException: Attempt to recreate a file ... TableDef`（既存问题，不影响构建）：出在 `gulimall-admin-model`、`gulimall-product-model`，来自上面说的第一遍 javac——按类路径发现的 `mybatis-flex-processor` 想给 `@Table` 实体再生成一份 TableDef，而 `po/table/` 下已有一份。待处理。
+- mapstruct-plus 在 IDEA 里的表现没有验证过（2026-12-13 只用 Maven 命令行验证）：改了 pom 或加了 `@AutoMapper` 之后要 Reload Maven + Rebuild；它的官方 FAQ 记了一个现象「本地修改类后启动报错，`mvn clean compile` 后恢复」，原因是 IDEA 部分编译，遇到了先 clean。
 - 运行配置在 Nacos 各服务的 `gulimall-<服务>.yml` 里（2026-12-11 已读到）：admin 端口 8090、context-path `/admin`；product 8100、`/product`；search 8110、`/search`。**服务名前缀是靠服务的 `server.servlet.context-path` 承接的**，网关不做 StripPrefix；后台库名 `gulimall_admin`。Sa-Token 的 token 名是 `satoken`、未配置 Bearer 前缀——与前端发 `Authorization: Bearer` 不一致，属于 §11 的契约差异。网关端口与路由的额外配置仍未读到（`gulimall-gateway.yml` 不存在，只有共享的 `default-config.yml`）。
 
 ## 12. 常用操作
@@ -347,6 +366,8 @@ $MVN -o -B -DskipTests -pl gulimall-modules/gulimall-admin -am compile # 单个�
 ```
 
 - `-o` 是离线。本地仓库没有的插件离线会失败（例如 `dependency:build-classpath`）。
+- **要下载新依赖时去掉 `-o`**（可再加 `-nsu`，避免顺带检查快照更新）。镜像是阿里云 `maven.aliyun.com/repository/public`，配在 Maven 安装目录的 `conf/settings.xml`。改完版本号跑一次不带 `-o` 的 `compile`，拉下来之后恢复离线（2026-12-13 升 mapstruct-plus 1.5.3 时已验证）。
+- **改了 `@AutoMapper` 之后要用 `clean` 构建验证**：增量构建不重新跑注解处理器，转换器还是旧的（原因见 §11「Java 源码被编两遍」）。命令里加 `clean` 即可，全量 `clean compile` 约 25 秒。
 - 当前 HEAD 全量编译通过：21 个模块，0 错误（已验证）。
 - 跑测试见上面的「运行测试」；注意默认的 `mvn install` / `package` 会经过 test 阶段，不想跑测试时加 `-DskipTests`。
 
@@ -358,8 +379,8 @@ $MVN -o -B -DskipTests -pl gulimall-modules/gulimall-admin -am compile # 单个�
 
 **新增后端功能**
 
-1. model 模块：`dto/XxxDto.java`、`vo/XxxVo.java`。
-2. 服务模块：`mapper/XxxMapper.scala`（加 `@Mapper`）→ 转换用 mapstruct-plus（`@AutoMapper` 标在模型类上，见 §6）→ `service/XxxService.scala` + `service/impl/XxxServiceImpl.scala` → `controller/XxxController.scala`（RESTful 风格，见 §8），并在该服务的 `ApiInventoryTests` 和 §8 的接口清单里登记新接口。
+1. model 模块：`dto/XxxDto.java`、`vo/XxxVo.java`；在源类上标 `@AutoMapper`（Dto → PO、PO → Vo，见 §6），用 `clean compile` 确认转换器已生成。
+2. 服务模块：`mapper/XxxMapper.scala`（加 `@Mapper`）→ `service/XxxService.scala` + `service/impl/XxxServiceImpl.scala`（转换调 `MapstructUtils.convert`）→ `controller/XxxController.scala`（RESTful 风格，见 §8），并在该服务的 `ApiInventoryTests` 和 §8 的接口清单里登记新接口。
 3. 业务条件不满足时抛 `BusinessException`；入参需要校验时 DTO 字段加约束注解，并在 `@RequestBody` 参数上加 `@Validated`（见 §8）。
 4. 免登录接口加进 `SaTokenConfig` 的 `excludePathPatterns`。
 5. 用上面的命令编译验证。
@@ -399,6 +420,9 @@ $MVN -o -B -DskipTests -pl gulimall-modules/gulimall-admin -am compile # 单个�
 - **只给某个测试类加测试 Bean** 时，用顶层类标 `@TestConfiguration`，再在该测试类上 `@Import`。它不参与组件扫描，不影响其他测试的容器。参考 `GlobalExceptionHandlerOverrideTests`。
 - **校验类用例只断言字段名，不断言提示文案**：默认文案随请求语言变化（MockMvc 的默认请求是英文，直接调处理方法是运行环境的语言）。
 - **写库类接口的用例要核对数据库的最终状态**，不能只看响应的 `code`。参考 `CategoryControllerTests`：新增后读列值，删除后确认行还在且 `del = 1`，「旧地址已下线」的用例还要确认没有产生副作用。
+- **替换实现方式时先补基线用例**（迁移 Converter、换写法等）：先对接口的现有输出写用例，期望值直接取库、与底层实现无关，在旧实现下跑绿，再替换实现，用例应仍然全绿。没有这类用例时「迁移前后结果一致」无从验证。参考 `CategoryControllerTests` 的分类树用例、admin 的 `SysMenuControllerTests`（阶段 4）。
+- **需要登录的接口用例**：经 Mapper 造一个用户 → 走真实的 `POST /login` 拿 token（名字和值取响应里的 `tokenName`、`tokenValue`）→ 带这个请求头访问 → 结束时 `StpUtil.logout(userId)` 注销会话，再物理删除用户。参考 `SysMenuControllerTests`。登录目前不校验验证码，随便填。
+- **Scala 调 AssertJ，对 `Boolean`、`String` 的断言不要接 `.as(…)`**：`assertThat(值).as("…").isTrue`、`assertThat(值).as("…").isEqualTo(…)` 报 `value isTrue / isEqualTo is not a member of ?0`，先用 `val` 接住再断言也一样（2026-12-13 写 `SysMenuControllerTests` 时实测）。写成 `assertThat(值).isTrue`，说明文字放注释或 `@DisplayName`。对 `Int` 的断言和对 `JsonNode` 的断言接 `.as(…)` 正常。
 
 **运行测试（已验证，可离线）**
 
@@ -431,7 +455,8 @@ $MVN -o -B -pl gulimall-modules/gulimall-admin -am test   # 单模块及其上�
 | 非 CRUD 的状态变更 | 用 `PUT`（2026-12-13，上架接口由 `POST` 改为 `PUT`），见 §8 |
 | 成功码 | 保持后端一套：`0` 成功、`10000` 错误、`20000` 未授权；由前端 request.ts 适配这套码（PLAN.md 阶段 5） |
 | 公共模块装配 | 改为 Spring Boot 自动装配（AutoConfiguration + `AutoConfiguration.imports`），见 PLAN.md 阶段 1 |
-| Converter | 升级 mapstruct-plus（根 pom 已引入 starter 和 `MapstructUtils`；存量迁移见 PLAN.md 阶段 4） |
+| 对象转换 | 升级 mapstruct-plus 并迁完存量（2026-12-13，PLAN.md 阶段 4）。负责人选定版本 1.5.3：从这一版起转换器靠编译期清单注册，不依赖应用包扫描，而本项目把 `@AutoMapper` 标在 model 模块，包不在服务的扫描范围内。其余细节（只生成单向、辅助逻辑放 ServiceImpl）是实施时按推荐做法定的。规范见 §6 |
+| 多模块里的转换器 | 同一个应用依赖两个带转换器的 model 模块时，两边的转换都可用（2026-12-13 用临时探针实测，连续 5 次构建各模块生成的适配类都不同名）。官方 FAQ 说的「多模块同名适配类冲突」在 1.5.3 下没有出现 |
 | 异常体系 | 已实现（2026-12-12，PLAN.md 阶段 2），规范见 §8。负责人拍板的三点：① HTTP 状态一律 200，语义全在 `code`；② 错误码按需细分——基准三码不变，只有需要被程序识别的错误才建码，`11000–17999` 按模块预留；③ 全局处理放 common-web 自动装配（`spring-webmvc`、`sa-token-core` 为 optional 依赖 + `@ConditionalOnClass`），admin 的 `ExceptionConfig` 删除 |
 | 包名 | `cn.gulimall.demo.model` 暂不动 |
 | `gulimall-service/` | 删除（负责人自行处理） |
@@ -439,8 +464,8 @@ $MVN -o -B -pl gulimall-modules/gulimall-admin -am test   # 单模块及其上�
 | 写法简洁化 | 风格类 6 项仅记录，逐条单点验证可用后再定是否入规范（PLAN.md 阶段 9） |
 | 重构方式 | 一切写法替换/迁移一次一处、先验证再推广（PLAN.md「执行纪律」） |
 
-- 过渡原则：**新 Converter 用 mapstruct-plus 写**；RESTful 已全部迁完，存量 Converter 在迁移完成前仍按本规范描述的现状对待。
-- 阶段 1、2、3 已完成；阶段 4 起的迁移开发尚未开始。
+- 新代码一律用 `@AutoMapper` + `MapstructUtils.convert()`，不再新增原生 MapStruct 接口。
+- 阶段 1–4 已完成；阶段 5 起的开发尚未开始。
 
 **本规范新加的建议**（代码里还没形成惯例，可否决）：新代码的类头注释沿用较新的 `@author zhanghaofei` + `Create at yyyy/M/d` 模板（旧的 `@author Z` + `@since` 仍在多数文件里）；新增 Mapper 一律加 `@Mapper`。
 

@@ -1,8 +1,10 @@
 package cn.gulimall.demo.model.po;
 
+import cn.gulimall.demo.model.vo.SysMenuVo;
 import com.mybatisflex.annotation.Id;
 import com.mybatisflex.annotation.KeyType;
 import com.mybatisflex.annotation.Table;
+import io.github.linpeilie.annotations.AutoMapper;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -22,6 +24,7 @@ import java.io.Serializable;
 @NoArgsConstructor
 @AllArgsConstructor
 @Table("sys_menu")
+@AutoMapper(target = SysMenuVo.class, reverseConvertGenerate = false)
 public class SysMenu implements Serializable {
 
     @Serial

@@ -1,5 +1,7 @@
 package cn.gulimall.demo.model.dto;
 
+import cn.gulimall.demo.model.po.PmsCategory;
+import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
 
 /**
@@ -7,6 +9,7 @@ import lombok.Data;
  * @since 2024/8/3 下午11:57
  */
 @Data
+@AutoMapper(target = PmsCategory.class, reverseConvertGenerate = false)
 public class PmsCategoryDto {
     /**
      * 分类id

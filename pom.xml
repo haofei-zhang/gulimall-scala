@@ -33,8 +33,7 @@
         <pagehelper-starter.version>2.1.0</pagehelper-starter.version>
         <mysql.driver.version>8.4.0</mysql.driver.version>
         <hutool.version>5.8.27</hutool.version>
-        <mapstruct.version>1.5.5.Final</mapstruct.version>
-        <mapstruct-plus.version>1.5.0</mapstruct-plus.version>
+        <mapstruct-plus.version>1.5.3</mapstruct-plus.version>
         <minio.version>8.5.11</minio.version>
         <jackson.scala.version>2.15.4</jackson.scala.version>
         <elasticsearch.client.version>7.17.29</elasticsearch.client.version>
@@ -119,16 +118,6 @@
                 <groupId>cn.hutool</groupId>
                 <artifactId>hutool-all</artifactId>
                 <version>${hutool.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.mapstruct</groupId>
-                <artifactId>mapstruct</artifactId>
-                <version>${mapstruct.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.mapstruct</groupId>
-                <artifactId>mapstruct-processor</artifactId>
-                <version>${mapstruct.version}</version>
             </dependency>
 
             <dependency>

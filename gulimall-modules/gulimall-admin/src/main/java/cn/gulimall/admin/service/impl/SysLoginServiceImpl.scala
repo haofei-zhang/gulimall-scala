@@ -1,14 +1,15 @@
 package cn.gulimall.admin.service.impl
 
 import cn.dev33.satoken.stp.{SaTokenInfo, StpUtil}
-import cn.gulimall.admin.converter.MenuConverter
 import cn.gulimall.admin.mapper.{SysMenuMapper, SysRoleMenuMapper, SysUserMapper, SysUserRoleMapper}
 import cn.gulimall.admin.service.SysLoginService
 import cn.gulimall.core.exception.BusinessException
 import cn.gulimall.core.service.impl.ServiceImpl
+import cn.gulimall.core.utils.MapstructUtils
 import cn.gulimall.demo.model.dto.LoginDto
 import cn.gulimall.demo.model.po.SysMenu
 import cn.gulimall.demo.model.vo.SysMenuVo
+import cn.hutool.core.collection.CollUtil
 import com.alibaba.fastjson2.JSONObject
 import org.apache.commons.codec.digest.DigestUtils
 import org.springframework.stereotype.Service
@@ -26,8 +27,7 @@ import java.{lang, util}
 class SysLoginServiceImpl(sysUserMapper: SysUserMapper,
                           sysUserRoleMapper: SysUserRoleMapper,
                           sysRoleMenuMapper: SysRoleMenuMapper,
-                          sysMenuMapper: SysMenuMapper,
-                          menuConverter: MenuConverter) extends ServiceImpl with SysLoginService {
+                          sysMenuMapper: SysMenuMapper) extends ServiceImpl with SysLoginService {
 
   override def login(loginDto: LoginDto): SaTokenInfo = {
     val user = sysUserMapper.selectByMobile(loginDto.getMobile)
@@ -66,14 +66,24 @@ class SysLoginServiceImpl(sysUserMapper: SysUserMapper,
 
   def getMenuList(list: util.List[Long]): util.List[SysMenuVo] = {
     val menuList = sysMenuMapper.getMenuList(list)
-    val menuMap: util.Map[lang.Integer, util.List[SysMenuVo]] = menuList.stream()
-      .map(x => {
-      menuConverter.toVo(x)
-    })
-      .collect(Collectors.groupingBy((x: SysMenuVo) => x.getParentId))
+    val menuMap: util.Map[lang.Integer, util.List[SysMenuVo]] =
+      MapstructUtils.convert(menuList, classOf[SysMenuVo]).stream()
+        .collect(Collectors.groupingBy((x: SysMenuVo) => x.getParentId))
     val parentList = menuMap.get(0)
-    menuConverter.fillChildrenMenu(parentList, menuMap)
+    fillChildrenMenu(parentList, menuMap)
     parentList
+  }
+
+  /** 把各层的子菜单填进 children：按 menuId 到 menuMap 里取子菜单，逐层递归 */
+  private def fillChildrenMenu(list: util.List[SysMenuVo], map: util.Map[lang.Integer, util.List[SysMenuVo]]): Unit = {
+    if (CollUtil.isEmpty(list)) {
+      return
+    }
+    list.forEach(vo => {
+      val children = map.get(vo.getMenuId)
+      fillChildrenMenu(children, map)
+      vo.setChildren(children)
+    })
   }
 
   /**

@@ -11,12 +11,13 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.{MockMvc, RequestBuilder}
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.{delete, post, put}
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.{delete, get, post, put}
 
 import java.nio.charset.StandardCharsets
+import java.util.Objects
 
 /**
- * 分类接口验证：新增、修改、删除的路由与参数绑定，以及它们对数据库的实际影响。
+ * 分类接口验证：查询分类树，以及新增、修改、删除的路由与参数绑定、它们对数据库的实际影响。
  * <p>
  * 请求走 MockMvc，经过完整的 DispatcherServlet、参数绑定、全局异常处理和 JSON 序列化，只是不起真实端口。
  * <p>
@@ -49,16 +50,25 @@ class CategoryControllerTests @Autowired()(mockMvc: MockMvc,
     jdbcTemplate.update("DELETE FROM pms_category WHERE name LIKE ?", Array[AnyRef](s"$TestName%"): _*)
   }
 
-  /** 直接经 Mapper 插入一条根分类（表中各列均 NOT NULL，必须全部显式赋值），返回它 */
-  private def insertTestCategory(name: String): PmsCategory = {
+  /**
+   * 直接经 Mapper 插入一条分类（表中各列均 NOT NULL，必须全部显式赋值），返回它。
+   * 不传 parent 是根分类；传了 parent 则父 id 取它的 id、层级在它的层级上加一。
+   */
+  private def insertTestCategory(name: String, parent: PmsCategory = null, sort: Int = 0, icon: String = "",
+                                 productUnit: String = "", productCount: Int = 0): PmsCategory = {
     val category = new PmsCategory()
     category.setName(name)
-    category.setParentCid(0)
-    category.setCatLevel(1)
-    category.setSort(0)
-    category.setIcon("")
-    category.setProductUnit("")
-    category.setProductCount(0)
+    if (Objects.isNull(parent)) {
+      category.setParentCid(0)
+      category.setCatLevel(1)
+    } else {
+      category.setParentCid(parent.getCatId)
+      category.setCatLevel(parent.getCatLevel + 1)
+    }
+    category.setSort(sort)
+    category.setIcon(icon)
+    category.setProductUnit(productUnit)
+    category.setProductCount(productCount)
     category.setDel(false)
     pmsCategoryMapper.insert(category)
     category
@@ -219,6 +229,69 @@ class CategoryControllerTests @Autowired()(mockMvc: MockMvc,
     assertThat(status).isEqualTo(200)
     assertThat(body.get("code").asInt()).isEqualTo(10000)
     assertThat(intColumn("del", category.getCatId)).isEqualTo(0)
+  }
+
+  @Test
+  @DisplayName("查询分类树：GET /category/list/tree 返回三层嵌套结构，各节点字段与库中一致")
+  def listWithTreeReturnsNestedCategories(): Unit = {
+    // 三级各用不同的值：字段之间赋错位（比如 sort 和 productCount 对调）时才能被发现
+    val root = insertTestCategory(s"$TestName-根", sort = 11, icon = "icon-root", productUnit = "台", productCount = 5)
+    val child = insertTestCategory(s"$TestName-子", parent = root, sort = 12, icon = "icon-child", productUnit = "件", productCount = 6)
+    val grandChild = insertTestCategory(s"$TestName-孙", parent = child, sort = 13, icon = "icon-grand", productUnit = "个", productCount = 7)
+
+    val (status, body) = perform(get("/category/list/tree"))
+
+    assertThat(status).isEqualTo(200)
+    assertThat(body.get("code").asInt()).isEqualTo(0)
+
+    // 根分类在 data 顶层，子分类依次挂在父分类的 children 下
+    val rootNode = findCategoryNode(body.get("data"), root.getCatId)
+    assertNodeMatchesCategory(rootNode, root)
+    val childNode = findCategoryNode(rootNode.get("children"), child.getCatId)
+    assertNodeMatchesCategory(childNode, child)
+    val grandChildNode = findCategoryNode(childNode.get("children"), grandChild.getCatId)
+    assertNodeMatchesCategory(grandChildNode, grandChild)
+    assertThat(hasChildren(grandChildNode)).isFalse
+  }
+
+  /** 在分类树（或其中一层的 children）里按 catId 找节点，逐层往下找；找不到返回 null，由断言报错 */
+  private def findCategoryNode(nodes: JsonNode, catId: Int): JsonNode = {
+    if (nodes == null || !nodes.isArray) {
+      return null
+    }
+    val iterator = nodes.elements()
+    while (iterator.hasNext) {
+      val node = iterator.next()
+      if (node.get("catId").asInt() == catId) {
+        return node
+      }
+      val found = findCategoryNode(node.get("children"), catId)
+      if (found != null) {
+        return found
+      }
+    }
+    null
+  }
+
+  /** 断言树节点逐字段等于库中的分类行 */
+  private def assertNodeMatchesCategory(node: JsonNode, category: PmsCategory): Unit = {
+    assertThat(node).as("节点「%s」应在分类树里", category.getName).isNotNull
+    assertThat(node.get("catId").asInt()).isEqualTo(category.getCatId)
+    assertThat(node.get("parentCid").asInt()).isEqualTo(category.getParentCid)
+    assertThat(node.get("name").asText()).isEqualTo(category.getName)
+    assertThat(node.get("catLevel").asInt()).isEqualTo(category.getCatLevel)
+    assertThat(node.get("sort").asInt()).isEqualTo(category.getSort)
+    assertThat(node.get("icon").asText()).isEqualTo(category.getIcon)
+    assertThat(node.get("productUnit").asText()).isEqualTo(category.getProductUnit)
+    assertThat(node.get("productCount").asInt()).isEqualTo(category.getProductCount)
+    // 返回体里没有 del 字段，无论底层用哪种方式转换都不该出现在响应里
+    assertThat(node.has("del")).as("del 不应出现在响应里").isFalse
+  }
+
+  /** 节点是否带 children：没有子分类的节点，children 为 null 或不出现 */
+  private def hasChildren(node: JsonNode): Boolean = {
+    val children = node.get("children")
+    children != null && !children.isNull
   }
 
   /** 执行请求，返回 HTTP 状态码和 JSON 响应体 */
